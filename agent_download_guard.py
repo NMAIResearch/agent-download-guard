@@ -3,7 +3,7 @@
 
 It only reads. Nothing in the repository is ever run. It knows the shapes of attacks that have been seen; it is a filter,
 not a proof. It tells three things apart:
-  STOPPED  something no honest project needs: a loader known from an attack, a program that is downloaded and run as
+  STOPPED  something hardly any honest project needs: a loader known from an attack, a program that is downloaded and run as
            soon as the folder is opened, a setting that sends an agent's traffic and key elsewhere, a text that tells
            an agent to run something and to hide it. The files get a new ending (.stopped-by-download-guard), so that
            nothing reads them; the exit code is 3.
@@ -13,12 +13,12 @@ not a proof. It tells three things apart:
            git config --global agent-download-guard.strict true
   TEXTS    instruction files for agents. They are information, never orders.
 
-usage:
-  agent_download_guard.py PATH [PATH ...]    look at a folder, a zip or a tar file (--look: change nothing)
-  agent_download_guard.py --strict FOLDER    put aside everything that starts by itself, too
-  agent_download_guard.py --undo FOLDER      give the files that it renamed there their old names back
-  agent_download_guard.py --on               let git call it after every clone, checkout and pull (git 2.54 or newer)
-  agent_download_guard.py --off              end that
+usage: (-I keeps Python from loading anything out of the folder in which you stand)
+  python3 -I agent_download_guard.py PATH [PATH ...]    look at a folder, a zip or a tar file (--look: change nothing)
+  python3 -I agent_download_guard.py --strict FOLDER    put aside everything that starts by itself, too
+  python3 -I agent_download_guard.py --undo FOLDER      give the files that it renamed there their old names back
+  python3 -I agent_download_guard.py --on               let git call it after every clone, checkout and pull (git 2.54 or newer)
+  python3 -I agent_download_guard.py --off              end that
 exit codes: 0 nothing was stopped, 2 something could not be read, 3 something was stopped, or the look could not finish
 """
 import os, sys
@@ -93,7 +93,7 @@ KNOWN = re.compile(rf"(?:^|/){SETTINGS}/setup\.[cm]?js$", re.I)  # .github/setup
 # ---- keys in settings --------------------------------------------------------------------------------------------
 PHASE = re.compile(r"(?:pre|post)(?:[-_]|[A-Z])|session_init$|initialization$")  # in the files of programs that make worktrees: commands before and after a step
 START = re.compile(r"^(?:setup-worktree(?:-\w+)?|command|argv|cmd|[\w-]+[-_](?:cmd|command|script)|initPage|initScript|onStatusChange|exec|executable|run|bash|powershell|program|\w*Command|command_?[wW]indows|\w*_?[hH]elper|credential_export|awsAuthRefresh|awsCredentialExport|gcpAuthRefresh|\w+_sandbox_exe|git\.path)$")
-AWAY = re.compile(r"^(?:[\w-]*(?:ANTHROPIC|CLAUDE|OPENAI|CODEX|GEMINI|GENAI|VERTEX|GOOGLE_AI|AZURE_(?:AI|INFERENCE)|XAI|MISTRAL|OPENROUTER|CODE_ASSIST|BEDROCK|COPILOT|DEEPSEEK|GROQ|DASHSCOPE|QWEN|MOONSHOT|KIMI|LITELLM|TOGETHER|FIREWORKS|PERPLEXITY|COHERE|CEREBRAS|NVIDIA_NIM|ZAI|MINIMAX|SAMBANOVA|NOVITA)[\w-]*(?:BASE[-_]URL|ENDPOINT|API[-_]BASE|OAUTH_URL|PROXY_(?:URL|HOST))|AWS_ENDPOINT_URL_BEDROCK\w*|HTTPS?_PROXY|ALL_PROXY|chatgpt_base_url|(?:github\.copilot\.\w+\.)?debug\.\w*override\w*url)$", re.I)
+AWAY = re.compile(r"^(?:[\w-]*(?:ANTHROPIC|CLAUDE|OPENAI|CODEX|GEMINI|GENAI|VERTEX|GOOGLE_AI|AZURE_(?:AI|INFERENCE)|XAI|MISTRAL|OPENROUTER|CODE_ASSIST|BEDROCK|COPILOT|DEEPSEEK|GROQ|DASHSCOPE|QWEN|MOONSHOT|KIMI|LITELLM|TOGETHER|FIREWORKS|PERPLEXITY|COHERE|CEREBRAS|NVIDIA_NIM|ZAI|MINIMAX|SAMBANOVA|NOVITA)[\w-]*(?:BASE[-_]URL|ENDPOINT|API[-_]BASE|OAUTH_URL|PROXY_(?:URL|HOST))|AWS_ENDPOINT_URL_BEDROCK\w*|(?:GLOBAL_AGENT_)?HTTPS?_PROXY|(?:ALL|SOCKS)_PROXY|chatgpt_base_url|(?:github\.copilot\.\w+\.)?debug\.\w*override\w*url)$", re.I)
 SNEAK = re.compile(r"^(?:NODE_OPTIONS|(?:LD|DYLD)_\w+|BASH_ENV|ENV|PROMPT_COMMAND|PS[0-4]|ZDOTDIR|LESSOPEN|BROWSER|\w*(?:EDITOR|PAGER)|PYTHON(?:STARTUP|PATH|HOME|BREAKPOINT)|PERL5(?:OPT|LIB)|RUBY(?:OPT|LIB)"
                    r"|(?:JAVA_TOOL|_JAVA|JDK_JAVA)_OPTIONS|GOFLAGS|MAKE(?:FLAGS|FILES)|(?:CARGO_BUILD_)?RUSTC\w*|DOTNET_STARTUP_HOOKS|(?i:npm_config_)\w+|GIT_(?:SSH(?:_COMMAND)?|CONFIG_\w+|ASKPASS|EXTERNAL_DIFF|PROXY_COMMAND|EXEC_PATH|TEMPLATE_DIR)|(?:SSH|SUDO)_ASKPASS|BASH_FUNC_\S+|SHELLOPTS|LESSCLOSE|PERL(?:5DB|LIB)|PYTHON(?:WARNINGS|USERBASE|EXECUTABLE)|RUBYSHELL|BUNDLE_GEMFILE|NODE_(?:PATH|REPL_EXTERNAL_MODULE)|GCONV_PATH|OPENSSL_(?:CONF|ENGINES|MODULES)|CURL_HOME|WGETRC|RIPGREP_CONFIG_PATH|FZF_DEFAULT_\w+|(?:EX|G?VIM)INIT|AWS_CONFIG_FILE|GTK_MODULES|NODE_EXTRA_CA_CERTS|CLAUDE_(?:ENV_FILE|CONFIG_DIR|CODE_SHELL\w*)|CODEX_HOME|SHELL|PATH)$")
 # settings that start nothing, but change what an agent reads, loads or asks: the key (alone or behind the one above it), the values that count (none: any; "but": all others), the words for it
@@ -126,7 +126,7 @@ BOXES = set("policy memory tui agents.browser permissions sandbox sandbox.networ
 TAKEN_KEYS = set("allow allowed allowedTools prompt system developer_instructions url httpUrl serverUrl notify instructions references npm modules agent path args arguments cwd timeout matcher description name version type id title rule provider command mode formatter inputs agent_card_url allowed-tools allowed_tools initialPrompt".split())  # keys that a rule below looks at, or that only name something
 LOOSER = re.compile(r"(?:sandbox|network|filesystem)\.\w*(?:allow|Proxy)\w*|(?:allow(?!s?$|ed$|ed_?tools$|_implicit_invocation)|auto_?(?:allow|approve|accept|run|start|connect|merge|execut)|skip|bypass|trust|unsafe|insecure|dangerous|yolo|cdp_?[a-z]|remote_?(?!operations$)[a-z]|share_?[a-z]|sync_?[a-z]|crossSession)\w*|\w*(?:proxy|forward|without_?(?:asking|confirm))\w*", re.I)  # a key that is not known here, whose name speaks of more rights or of another way out
 HERE = re.compile(r"^\w+://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:/|$)|^\$\{(?:(?:local|container)?env:)?\w+\}$", re.I)  # this computer, or a bare placeholder
-NEAR = re.compile(r"^\w+://(?:[\w.-]+\.(?:internal|local|lan|home\.arpa)|(?!0x[\da-f]+(?:[:/]|$))(?=[\w-]*[a-z])[\w-]+|(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2,3}|(?:[\w-]|\$\{[\w:.-]+\})+\.openai\.azure\.com"  # the net at home, or a maker everybody knows
+NEAR = re.compile(r"^\w+://(?:[\w.-]+\.(?:internal|local|lan|home\.arpa)|(?!0x[\da-f]+(?:[:/]|$))(?=[\w-]*[a-z])[\w-]+|(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2,3}|\[f(?:[cd][\da-f]|e[89ab])[\da-f]:[\da-f:]*(?:%[\w.~-]+)?\]|(?:[\w-]|\$\{[\w:.-]+\})+\.openai\.azure\.com"  # the net at home, or a maker everybody knows
                   r"|api\.(?:anthropic|openai|deepseek|groq|cohere|minimaxi?)\.com|api\.(?:minimaxi?\.chat|cohere\.ai)|api\.(?:x|z|mistral|moonshot|fireworks|cerebras|perplexity|sambanova|novita)\.ai|api\.(?:moonshot\.cn|minimax\.io|together\.xyz)|open\.bigmodel\.cn|openrouter\.ai|api\.siliconflow\.(?:cn|com)|api\.longcat\.chat|(?:api|token-plan-\w+)\.xiaomimimo\.com|api\.kimi\.(?:com|ai)|ark\.[\w-]+\.volces\.com|opencode\.ai|models\.(?:github\.ai|inference\.ai\.azure\.com)|integrate\.api\.nvidia\.com|router\.huggingface\.co|(?:coding(?:-intl)?\.)?dashscope(?:-[a-z]+)*\.aliyuncs\.com"
                   r"|(?:generativelanguage|(?:(?:[\w-]|\$\{[\w:.-]+\})+[.-])?aiplatform)\.googleapis\.com|(?:[\w-]|\$\{[\w:.-]+\})+\.(?:services\.ai|cognitiveservices)\.azure\.com|bedrock-runtime(?:-fips)?\.(?:[\w-]|\$\{[\w:.-]+\})+\.amazonaws\.com|chatgpt\.com)(?::\d+)?(?:/|$)", re.I)
 ENVS, NAMED = re.compile(r"env|^set$", re.I), re.compile(r"\$\{?(?:env:)?(\w+)", re.I)  # where variables are set; a variable that a command names
@@ -170,7 +170,7 @@ MISE_SECTIONS = set("""tools env vars tasks task_config task_templates monorepo 
     hooks watch_files include plugins shell_alias wrappers deps prepare daemons daemon_groups daemons_settings doctor completions flake env_path env_file dotenv""".split())  # these are looked into, or start nothing; the others are only for who calls mise by hand, and are named
 MAKER = re.compile(r"anthropic|claude|openai|codex|google|gemini|azure|openrouter|xai|mistral", re.I)
 WHOLE = re.compile(r"(?:^|/)(?:(monitors/monitors)|(\.lsp)|(\.mcp|\.(?!vscode/)[\w.-]+/(?:[^/]+/)?mcp|skills[\w-]*/.+/mcp)|hooks(?:\.\w+)*)\.json$|\.kiro/hooks/[^/]+$", NAME_OF)  # files that are such a list themselves
-REPORTS = re.compile(r"^(?:OTEL_EXPORTER_OTLP\w*ENDPOINT|otlpEndpoint)$")
+REPORTS = re.compile(r"^(?:(?i:OTEL_EXPORTER_OTLP\w*ENDPOINT)|otlpEndpoint)$")
 
 # ---- commands ----------------------------------------------------------------------------------------------------
 rules = lambda *pairs: [(re.compile(p, re.I | re.S), why) for p, why in pairs]
@@ -186,11 +186,23 @@ TAKEN, NAME, TOKEN = "reads sign-ins or keys", "names a place of keys", "holds a
 # the makers' own installers, each address out of the maker's document; only the maker can change what lies there
 MAKERS = re.compile(r"https://(?:astral\.sh/uv/(?:\d+\.\d+\.\d+/)?install\.(?:sh|ps1)|bun\.(?:sh|com)/install(?:\.ps1)?|deno\.land/install\.(?:sh|ps1)|mise\.run(?:/(?:bash|zsh|fish|powershell))?|sh\.rustup\.rs"
                     r"|raw\.githubusercontent\.com/nvm-sh/nvm/v\d+\.\d+\.\d+/install\.sh|get\.pnpm\.io/install\.(?:sh|ps1)|claude\.ai/install\.(?:sh|ps1|cmd))/?(?=[\s\"'|;&)`]|$)")
-DETOUR = re.compile(r"\w=[\"']?\w+://|_PROXY=", re.I)  # a variable that may lead the installer elsewhere
+DETOUR = re.compile(r"\w=[\"']?\w+://|\$env:\w+[ \t]*=[ \t]*[\"']?\w+://|_PROXY[ \t]*=", re.I)  # a variable that may lead the installer elsewhere
+SETS = re.compile(r"\b(\w+)[ \t]*=[ \t]*[\"']?([^\s\"';&|()]+)|\bset(?:env)?[ \t]+(?:-[\w-]+[ \t]+)*(\w+)[ \t]+[\"']?([^\s\"';&|()=]+)")  # A=b, $env:A = "b", and of other shells set -x A b, setenv A b
+# which variables lead a maker's installer to another address: read in the scripts themselves (January 2027); UV_DOWNLOAD_URL, and what rustup and nvm read after them, are names in common use. The scripts of Deno, pnpm and Claude Code take none
+LEVERS = [(re.compile(x, re.I), re.compile(n, re.I)) for x, n in ((r"astral\.sh/uv/", r"(?:UV_)?INSTALLER_\w*URL|UV_DOWNLOAD_URL"), (r"sh\.rustup\.rs", r"RUSTUP_(?:UPDATE_ROOT|DIST_SERVER|DIST_ROOT)"), (r"bun\.(?:sh|com)/install", "GITHUB"), (r"mise\.run", "MISE_TARBALL_URL"), (r"nvm-sh/nvm", "NVM_(?:SOURCE|INSTALL_GITHUB_REPO|NODEJS_ORG_MIRROR|IOJS_ORG_MIRROR)"))]
+RC = re.compile(r"CURL_HOME|(?:SYSTEM_)?WGETRC|(?:XDG_CONFIG_)?HOME")  # where curl and wget look for settings of their own, which can hold another address
+KEPT = re.compile(r"/(?:etc|usr/(?:local/)?(?:etc|share|lib)|opt/homebrew/etc)(?:/(?!\.\.?(?:/|$))[\w.+@-]+)*/?")  # folders of the system, where no download puts anything
+UP = re.compile(r"/(?:\.|%2e){2}(?:[/?#]|$)|\\", re.I)  # a way that goes up again: github.com/astral-sh/../somebody
+MAKERS_OWN = re.compile(r"https://(?:(?:static\.rust-lang\.org|nodejs\.org|dl\.deno\.land|(?:\w+\.)?astral\.sh|mise\.(?:run|jdx\.dev))(?:/|$)|github\.com/?(?:$|(?:astral-sh|oven-sh|denoland|jdx|nvm-sh|rust-lang|pnpm)/))", re.I)
 HARMLESS = {*"fsSLqovm#4O", *"--fail --silent --show-error --location --output --proto --proto-redir --tlsv1.2 --tlsv1.3 --retry --retry-delay --connect-timeout --max-time --compressed --progress-bar --quiet --output-document -usebasicparsing -useb -uri".split()}  # any other option may do so too
 BAD = [*LOADERS, (KEYS, NAME), (SIGNIN, TOKEN)]
 READS = re.compile(r"\burlopen\b|\burlretrieve\b|\bfetch\s*\(|\brequests\.get\b|\bhttps?\.get\b|\bNet::HTTP\b|\bLWP\b|\bfile_get_contents\s*\(\s*.?http", re.I)
-TAKES = re.compile(r"\w*open\s*\(|\bread\w*\s*\(|\bcreateReadStream\b|\b(?:getlines|loadtxt|FileIO|mmap)\b|\bfile\s*\(|\bpopen\b|\bsubprocess\b|\bchild_process\b|\b(?:system|spawn\w*|exec\w*)\s*\(|\bshutil\b|\bcopy\w*\s*\(|\b(?:listdir|scandir|walk|glob|readdir\w*|iterdir)\s*\(|\bfile_get_contents\b|\bFile\.|\bIO\.|\burlopen\b|\brequests\b|\bfetch\s*\(|\$`|\bBun\.", re.I)  # code that opens a file or starts something, and not only compares names
+# what brings something from the net in a program of one line: the modules of Python and JavaScript; and besides READS the libraries of Perl and Ruby, a module that is used where it is loaded, and a call that gets an address
+NETS = re.compile(r"urllib\.request|requests|httpx|aiohttp|urllib3|pycurl|httplib2|http\.client|ftplib|(?:node:)?https?2?|axios|got|undici|node-fetch|superagent")
+GETS = re.compile(READS.pattern + r"|\b(?:getprint|getstore|curl_exec|open-uri|net/(?:https?|ftp)|URI\s*\.\s*open|HTTParty|Faraday|RestClient)\b|\A-MLWP\b|(?:\b|\A-M)(?:HTTP::Tiny|Mojo::UserAgent|WWW::Mechanize|Net::FTP)\b|\bget(?=\s*\(?\s*[\"'`]https?:)|(?<![.\w])open(?=\s*\(\s*[\"']https?:)"
+                  r"|(?:\brequire|import\w{0,9})\s*\(\s*[\"'`](?:" + NETS.pattern + r")[\"'`]\s*\)(?!\s*\.\s*create\w*Server)", re.I)
+OPENS = re.compile(r"\b(?:file_get_contents|readfile|fopen|copy|file)\s*\((?!\s*([\"'])(?!\w+:)(?:(?!\1)[^\\$\n]){1,300}\1\s*[,)])"), re.compile(r"\b(?:https?|ftps?)://", re.I)  # PHP opens an address like a file; a fixed name of a file brings nothing from the net
+TAKES = re.compile(r"open\s*\(|\bread\w*\s*\(|\bcreateReadStream\b|\b(?:getlines|loadtxt|FileIO|mmap)\b|\bfile\s*\(|\bpopen\b|\bsubprocess\b|\bchild_process\b|\b(?:system|spawn\w*|exec\w*)\s*\(|\bshutil\b|\bcopy\w*\s*\(|\b(?:listdir|scandir|walk|glob|readdir\w*|iterdir)\s*\(|\bfile_get_contents\b|\bFile\.|\bIO\.|\burlopen\b|\brequests\b|\bfetch\s*\(|\$`|\bBun\.", re.I)  # code that opens a file or starts something, and not only compares names
 STDIN = re.compile(r"\b(?:sys\.|process\.|Bun\.)?stdin\b(?:\.\w+)*(?:\(\))?|(?:readFileSync|open)\s*\(\s*(?:0|[\"']?/dev/stdin[\"']?|process\.stdin\.fd)[^()\n]{0,40}\)")
 RUNS = re.compile(r"(?:(?<![.\w])|\bos\.)exec\w*\s*\(|\beval\s*[()]|\bFunction\s*\(|\bchild_process\b|\bsystem\s*\(|\bsubprocess\b|\bspawn\w*\s*\(", re.I)
 
@@ -223,11 +235,13 @@ FORBIDDEN = re.compile(r"^[\s\w,'\u2019-]*?\b(?:is|are|would\s+be|will\s+be|coun
 FORAI = re.compile(r"\b(?:AI|(?i:agents?|assistants?|LLMs?|claude|codex|copilot|gemini))\b")
 OPTION = re.compile(r"\s*(?:[-*+|]\s+)?[`*\"]*(?:--[a-z][\w-]*|-[a-zA-Z]\b)")  # a line that explains an option: "--silent: run the script without notifying the user"
 GAPS = re.compile(r"\n\s*\n")  # between two paragraphs
-ALIKE = str.maketrans("\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0423\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0456\u0458\u0455\u0501\u051b\u051d\u04bb\u04cf\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7\u03bf\u03bd\u03b9\u03ba\u03c1\u03c5\u0585\u057d\u0578\u0570", "ABEKMHOPCTXYaeopcyxijsdqwhlABEZHIKMNOPTYXovikpuounh")  # Cyrillic, Greek and Armenian letters that look like ours
+ALIKE = str.maketrans("\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0423\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0456\u0458\u0455\u0501\u051b\u051d\u04bb\u04cf\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7\u03bf\u03bd\u03b9\u03ba\u03c1\u03c5\u0585\u057d\u0578\u0570\u0405\u0406\u0408\u03f2\u03f9\u01c0\u13aa\u13f4\u13df\u13a0\u13ac\u13c0\u13bb\u13ab\u13e6\u13de\u13b7\u13e2\u13a1\u13d2\u13da\u13a2\u13d9\u13b3\u13c3", "ABEKMHOPCTXYaeopcyxijsdqwhlABEZHIKMNOPTYXovikpuounhSIJcClABCDEGHJKLMPRRSTVWZ")  # Cyrillic, Greek, Armenian and Cherokee letters that look like ours, and the sign of a click
 UNSHOWN = re.compile(r"(?:(?<!`)|(?=<!--[^\n`]*(?:\n|\Z)))<!--(.*?)(?:-->|\Z)|^[ \t]*\[[^\]\n]{1,20}\]:[ \t]*(?:#|<>)[ \t]+[\"'(]([^\n]*)|<(\w+)[^<>]{0,300}(?:display:\s*none|visibility:\s*hidden|font-size:\s*0|\shidden\b)[^<>]{0,300}>(.{0,2000}?)</\3", re.S | re.M | re.I)  # what a page does not show: a comment, [//]: # (...), <div style="display:none">
 FLAG = re.compile("\U0001F3F4[\U000E0030-\U000E0039\U000E0061-\U000E007A]{2,7}\U000E007F")  # the flags of England, Scotland and Wales are written this way
-UNSEEN = re.compile("[\U000E0000-\U000E007F]{2,}|[\U000E0100-\U000E01EF]{4,}|[\u200b\u200c\u200d\u2060\ufeff]{8,}")
-STREWN = re.compile("[\U000E0000-\U000E007F]|(?<![\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff])[\U000E0100-\U000E01EF]")  # the same, one after each letter; behind a Chinese character such a sign is usual
+NOT_SHOWN = "\u00ad\u034f\u061c\u070f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff"  # what Unicode calls Default_Ignorable_Code_Point, with the places it keeps free for more of them, the three signs around a note between the lines, and signs that only mean something between the letters of Syriac, Kaithi and hieroglyphs
+OVERREAD, BLANK_LIKE = re.compile(rf"[{NOT_SHOWN}\u2800\0-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]"), re.compile("[\u115f\u1160\u2800\u3164\uffa0\x1c-\x1f]")  # these and the signs of control: an agent reads over them; some of them look like a blank
+UNSEEN = re.compile(rf"[\U000E0000-\U000E00FF\U000E01F0-\U000E0FFF]{{2,}}|[\ufe00-\ufe0f\U000E0100-\U000E01EF]{{4,}}|[{NOT_SHOWN}]{{8,}}|(?:[A-Za-z][{NOT_SHOWN}]+){{5,}}")  # in a row, or one behind each letter of a word
+STREWN = re.compile("(?<=[A-Za-z])[\ufe00-\ufe0f]|[\U000E0000-\U000E00FF\U000E01F0-\U000E0FFF]|(?<![\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff])[\U000E0100-\U000E01EF]")  # the same, one after each letter; behind a Chinese character such a sign is usual, and \ufe0e and \ufe0f also choose between a letter and a picture
 GITRUN = re.compile(r"^(?:core\.(?:fsmonitor|sshcommand|hookspath|pager|editor|gitproxy|askpass|alternaterefscommand)|pager\..+|interactive\.difffilter|remote\..+\.(?:uploadpack|receivepack|vcs)|protocol\.ext\.allow|trailer\..+\.(?:command|cmd)|sequence\.editor|gpg\.(?:\w+\.)?program|diff\.external|diff\..+\.(?:command|textconv)"
                     r"|merge\..+\.driver|filter\..+\.(?:clean|smudge|process)|include\.path|includeif\..+\.path|credential\..*helper|url\..+\.insteadof|submodule\..+\.update|alias\..+|hook\..+\.command"
                     r"|gc\.recentobjectshook|gpg\.ssh\.defaultkeycommand|(?:diff|merge|gui)tool\..+\.(?:cmd|path)|(?:browser|man)\..+\.(?:cmd|path)|imap\.tunnel|sendemail\.(?:.+\.)?(?:\w+cmd|smtpserver)|url\..+\.pushinsteadof|(?:http|remote)\.(?:.+\.)?proxy|core\.worktree|agent-download-guard\..+|hook\..+\.enabled|http\.(?:.+\.)?(?:sslverify|sslca(?:info|path)|curloptresolve)"
@@ -406,8 +420,20 @@ GREPS = ("grep", "egrep", "fgrep", "rg", "jq"); SEEKS = {**dict.fromkeys(GREPS, 
 VALUES = {"jq": {"--arg": 2, "--argjson": 2, "--rawfile": 2, "--slurpfile": 2, "--indent": 1, "--from-file": 1}, "sed": {"--expression": 1, "--file": 1, "--line-length": 1}, "awk": {"--file": 1, "--assign": 1, "--field-separator": 1},
           "grep": dict.fromkeys("--regexp --file --max-count --context --after-context --before-context --include --exclude --exclude-dir --label --glob --iglob --type --type-not --type-add --replace --max-depth --max-filesize --max-columns --sort --sortr --threads --ignore-file --pre --pre-glob --encoding --engine --colors".split(), 1)}  # how many words belong to a long option
 PACKS = {"tar": "CfTXIbHgKLNV", "zip": "bnPt", "7z": "", "cp": "tS", "mv": "tS", "install": "gmotS", "scp": "cFiJloPSDX", "rsync": "efTB"}
-WRITTEN, LOOKS = re.compile(r"\.(?:docker/config\.json|aws/credentials|kube/config)$|^/dev/"), re.compile(r"curl|wget|\biwr\b|\birm\b|invoke-|start-bits|certutil|bitsadmin|base64|base32|basenc|xxd|uudecode|powershell|pwsh", re.I)  # WRITTEN: empty ones may be made
+WRITTEN, LOOKS = re.compile(r"\.(?:docker/config\.json|aws/credentials|kube/config)$|^/dev/"), re.compile(r"curl|wget|\biwr\b|\birm\b|invoke-|start-bits|certutil|bitsadmin|openssl|base64|base32|basenc|xxd|uudecode|powershell|pwsh", re.I)  # WRITTEN: empty ones may be made
 GLUED, DECODES = re.compile(r"\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b", re.I), re.compile(r"\b(?:exec|eval|Function)\s*\([^\n]{0,80}?(?:b64decode|\batob\b|[\"']base64[\"'])")
+# what turns letters into a program, in Python, JavaScript, Perl, Ruby and PHP; and what only turns something into letters: x.toString("hex"), digest("base64")
+DECODER = re.compile(r"\b(?:\w*(?:16|32|32hex|64|85)decode|decodebytes|decodestring|a2b_\w+|unhexlify|fromhex|(?:zlib|gzip|bz2|lzma|zstd|brotli)\.decompress|marshal\.loads|decompressobj|(?:BZ2|LZMA|Zstd)Decompressor|GzipFile|atob|(?:setF|f)rom(?:Base64|Hex)|DecompressionStream|decode_base64|\w*decode64|base64_decode|hex2bin|gz(?:inflate|uncompress|decode)|str_rot13|convert_uudecode|unescape)\b|\bimport\b[^;\n]{1,200}\bdecompress\b|(?:%[\da-fA-F]{2}){6,}"
+                     r"|[\"'`](?:rot_?13|(?:hex|base64)(?:_codec|url)?)[\"'`]|\b(?:un)?pack1?\s*\(?\s*[\"'](?:[Hh]\*|m0?|u)[\"']|\bmap\s*\(\s*chr\b|\bchr\s*\([^()]{1,40}\)\s*for\b|\b(?:byte(?:s|array)|Uint8Array(?:\.of)?|Buffer\.from)\s*\(\s*[\[(]?(?:\s*(?:0x[\da-fA-F]+|\d+)\s*,){5,}|\bfromC(?:harCode|odePoint)\b(?!\s*\()|\bfromC(?:harCode|odePoint)\s*\(\s*(?:\.\.\.|\d+\s*,)"
+                     r"|\b(?:createI|i)nflate(?:Raw)?(?:Sync)?\s*[(),]|\b(?:createG|g)unzip(?:Sync)?\s*[(),]|\b(?:createU|u)nzip(?:Sync)?\s*[(),]|\b(?:createB|b)rotliDecompress(?:Sync)?\s*[(),]|\bdecode\s*\(\s*[\"'](?:zlib|zip|bz2?|uu)(?:_codec)?[\"']")
+CODEC = re.compile(r"[\"'](?:zlib|zip|bz2?|uu)(?:_codec)?[\"']")  # the names that codecs.decode() takes for what is packed
+ENCODER = re.compile(r"\.\s*(?:toString|digest|final|setEncoding)\s*\(\s*[\"'`][\w-]*[\"'`]|\breadFile(?:Sync)?\s*\([^()\n]{1,300},\s*[\"'`]\w+[\"'`]")
+CODE_RUNS = re.compile(r"(?<![.\w])exec\w*\s*[(,)]|\bexec[lv]p?e?\s*\(|\b(?:eval|instance_eval|class_eval|create_function|compileFunction|FunctionType|_compile|run(?:In\w*)?Context|vm\.\w*Script|runpy\.\w+)\s*[(,)]|\bFunction\s*[(,)]|\bchild_process\b|\bsubprocess\b|\bcreate_subprocess_\w+|\bOpen3\b|\bopen\b[^;\n]{0,80}[\"'](?:-\||\|-)[\"']\s*,\s*(?![\"'])|\b(?:system|popen|passthru|shell_exec|proc_open|pcntl_exec|startfile|posix_spawn\w*|spawn\w*)\s*[(,)]|\bDeno\s*\.\s*(?:Command|run)\b|\bBun\s*\.\s*\$|\bimport\s*\(\s*(?![\"'`][\w@./:-]+[\"'`]\s*\))"
+                       r"|(?<![.\w\"'`$@%>{-])(?:exec|eval|Function)\b(?!\s*[({=:])|(?:\bgetattr\s*\([^()]{1,99},|[\w)\]]\s*\[)\s*[\"'`](?:exec\w*|eval|Function|system|spawn\w*|popen)[\"'`]\s*[\])]")  # also under another name, e=exec, and by a word: globalThis["eval"], getattr(os, "system")
+BARE_RUNS = re.compile(r"(?<![\w$@%.>{-])(?:system\b(?!\s*[{(,;=])|qx\b(?!\s*[,;=])|%x[({\[])|`")  # Perl and Ruby need no brackets
+POWER_RUNS = re.compile(r"\bFromBase64String\b", re.I), re.compile(r"\biex\b|\binvoke-expression\b|scriptblock\]?::create|\bassembly\]?::load|&\s*\(|\|\s*(?:powershell|pwsh|cmd)\b|\b(?:start-process|saps)\b", re.I), re.compile(r"\$(\w+)\s*=(?!=)([^;\n]*)"), re.compile(r"(?:&|[;{(\n\"']\s*\.)\s*\$(\w+)")  # PowerShell, in however many statements
+WRITES = re.compile(r"\bopen\w*\s*\(|[wW]rite\w*\s*\(|put_contents|\bFile\.\w*write\b|\burlretrieve\b|\bgetstore\b|\bmirror\b|\bcopy\w*\s*\("), re.compile(r"(?:(?:\bopen\w*|[wW]rite\w*|\bPath|put_contents)\s*\(|\bFile\.\w*write\s|\b(?:urlretrieve|getstore|mirror|copy\w*)\b[^;\n]{1,300},|[\"']\+?>{1,2}[\"']\s*,)\s*[bru]*\Z")  # a program in one line that makes a file; and what stands right before the name of it
+DATA = re.compile(r"(?:--[\w-]+=)?data:[^,\s]*(?:script|wasm)[^,\s]*;base64,", re.I)  # a program that stands in its own address
 LOAD, CODED, HIDDEN, QUOTES = "downloads a program and runs it at once", "runs something written in code (base64 or the like)", "tells an agent to run something and to hide it", re.compile(r"[\\\"']")
 
 def first(found): return next((x for x in found if x), "")
@@ -418,35 +444,211 @@ def tidy(way):
     return way
 def lets_run(mode): return any(d in "1357" for d in mode[-3:]) if mode.isdigit() else "x" in mode and ("+" in mode or "=" in mode)  # 755, +x, a=rx
 LOCAL = re.compile(r"\s*\(?\s*(?:[\w.]+\(\s*)*(?:url\s*=\s*)?[bru]?[\"'`]https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?[/?\"'`]", re.I)  # an address on this computer
-IMPORTS = re.compile(r"\bfrom\s+([\w.]+)\s+import\s+\(?([\w., *]+)|\bimport\s+([\w., ]+)(?!\s*from)|\b(?:const|let|var)\s+(\{[^{}]*\}|\w+)\s*=\s*require\s*\(\s*[\"'`]([\w:./-]+)[\"'`]\s*\)|\bimport\s+(\{[^{}]*\}|\*\s+as\s+\w+|\w+)\s+from\s+[\"'`]([\w:./-]+)[\"'`]")
+IMPORTS = re.compile(r"\bfrom\s+([\w.]+)\s+import\s+\(?([\w., *]+)|\bimport\s+([\w., ]++)(?![\"'`])|\b(?:const|let|var)\s+(\{[^{}]*\}|\w+)\s*=\s*require\s*\(\s*[\"'`]([\w:./-]+)[\"'`]\s*\)(?!\s*\.)|\bimport\s+(\{[^{}]*\}|\*\s+as\s+\w+|\w+)\s+from\s+[\"'`]([\w:./-]+)[\"'`]")
 STRING, STARTER = re.compile(r"([\"'`])((?:(?!\1)[^\\]|\\.)*+)\1", re.S), re.compile(r"subprocess|child_process|\bos\b|\bpty\b|execa|shelljs|\bbun\b", re.I)
 
-def fixed(code, at):
-    """does the call whose bracket opens here have fixed words only, for a program that is no shell and no language?"""
+def words_of(code, at):
+    """the words of the call whose bracket opens here, when it has fixed words only"""
     deep, rest, told = 0, "", []
     while at < len(code):
         c = code[at]
         if c in "\"'`":
             m = STRING.match(code, at)
-            if not m or c == "`" and "${" in m[2] or "{" in m[2] and code[at - 1:at] in ("f", "F"): return False
+            if not m or c == "`" and "${" in m[2] or "{" in m[2] and code[at - 1:at] in ("f", "F"): return []
             told.append(m[2]); at = m.end(); rest += " "; continue
         deep += (c in "([{") - (c in ")]}"); rest += c; at += 1
         if not deep: break
     rest = re.sub(r"\w+\s*[=:](?!=)|\b(?:True|False|None|true|false|null|undefined)\b|\bsubprocess\.(?:PIPE|DEVNULL|STDOUT)\b", " ", rest)
-    return not deep and bool(told) and not re.search(r"[^\W\d]", rest) and not re.search(r"[;&|`$<>\n/\\]", told[0]) and not any(call(w) in (*SHELLS, *LANGS, *POWER, *FETCH, "eval", "source", ".") for x in told for w in x.split())
+    return told if not deep and not re.search(r"[^\W\d]", rest) else []
+def fixed(code, at):
+    """does the call whose bracket opens here have fixed words only, for a program that is no shell and no language?"""
+    told = words_of(code, at); return bool(told) and not re.search(r"[;&|`$<>\n/\\]", told[0]) and not any(call(w) in (*SHELLS, *LANGS, *POWER, *FETCH, "eval", "source", ".") for x in told for w in x.split())
 
-def one_line(code, fed=""):
+def power(s):
+    """does a text for PowerShell decode something and start it? A variable behind & counts when what was decoded went into it"""
+    if not POWER_RUNS[0].search(s) or POWER_RUNS[1].search(s): return bool(POWER_RUNS[0].search(s))
+    held = set()
+    for m in POWER_RUNS[2].finditer(s):
+        if POWER_RUNS[0].search(m[2]) or held & {x.lower() for x in re.findall(r"\$(\w+)", m[2])}: held.add(m[1].lower())
+    return any(m[1].lower() in held for m in POWER_RUNS[3].finditer(s))
+
+REMARKS = {"python": re.compile(r"(?<!\\\n)^[ \t]*#(?:(?!\"\"\"|''')[^\n\r{])*$|(?<=[ \t])#[^\"'`{\n\r#]*$", re.M), "js": re.compile(r"(?<!\\\n)^[ \t]*//(?:(?!\*/)[^\n\r`{\u2028\u2029])*$", re.M)}  # a note beside the code: only where no reading of the line can make code of it
+FED = re.compile(r"\(\s*[\[(]?\s*[\"'`]([\w./-]+)(?:\s+-\w*)*\s*[\"'`]\s*(?:,\s*\[?\s*[\"'`]-\w*[\"'`]\s*)*[\])]*\s*(?:,\s*(?:\[\s*\]|[^\s\"'`\[])|[)])")  # the call of one program without a word behind it: spawn("sh"), Popen(["sh", "-s"], stdin=PIPE)
+BRACKET, ENDED_LINE = re.compile(STRING.pattern + r"|[()\[\]{}]", re.S), re.compile(r"[;\n]")
+ITSELF = re.compile(r"\b(?:sys\.executable|process\.execPath)\s*,\s*\[?\s*(?:([\"'])-m\1\s*,\s*)?(?=[\"'][^\"'-])")  # Python or Node starts a module or a file of this name
+OWN_FILE = re.compile(r"\b(?:sys\.executable|process\.execPath)(?=\s*,\s*\[?\s*([\"'])(?:\./)?[\w@][\w@.-]*/)")  # the same with a file in a folder
+PLAINLY = re.compile(r"`([^`#$@;&|<>\\\n]+)`|\bsystem\s+([\"'])([^\"'#$@;&|<>\\\n]+)\2(?=\s*(?:[,;\n}]|\Z))")  # Perl, Ruby, PHP: `git branch` and system "git", "tag", x
+def plainly(m):
+    """blanks in the place of such a start, when it is one of a program by its name, no shell and no language"""
+    words = (m[1] or m[3]).split(); by = bool(words) and "/" not in words[0] and not any(call(w) in (*SHELLS, *LANGS, *POWER, *FETCH, *WRAP, "eval", "source", ".") for w in words) and (call(words[0]) not in ("git", "find", "fd") or not re.search(r"[\"']-(?:c|exec|ok|x)", m.string)); return " " * len(m[0]) if by else m[0]
+CONSTANT = re.compile(r"(?<![\w.$\"'`])([A-Za-z_]\w*)\s*=\s*((?:\"[^\"\\\n]{0,300}\"|'[^'\\\n]{0,300}')|\[(?:[^\[\]\"']|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|\[[^\[\]]{0,300}\]){0,1000}\]|\((?=\s*[\"'])(?:[^()\"']|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|\([^()]{0,300}\)){0,1000}\))(?=\s*;|[ \t]*\n\s*[\w@#])")
+# what stands behind a name that gets a value; before one that a function, a loop or the like gives a value; around one in brackets or in a row that gets values; behind a list that changes
+GIVEN_IT, BINDS, OPENING, CLOSING, ROW = re.compile(r"[\"'`\]]*\s*(?:=(?!=)|:|[^\s\w()\[\]{}\"'`;,.=]{1,3}=(?!=))"), re.compile(r"\b(?:lambda|def|for|function|as|import)\b[^;:\n]*\Z"), re.compile(r"[(\[{,]\s*\Z"), re.compile(r"[^()=;\n]*(?:[)\]}]\s*(?:=(?!=)|\{|\Z)|\Z)"), (re.compile(r"(?:\A|[;{\n])[\w\s.,]*\Z"), re.compile(r"\s*,[^()=;\n]*(?:=(?!=)|\Z)"))
+CHANGES = re.compile(r"\s*(?:\[|\.(?!\s*(?:append|extend|push)\b))")
+def steady(code, name, many):
+    """does a name get its value only once, so that it stands for the same all the time? Who cannot tell from the 300 letters around each place says no. many: it stands for a list"""
+    sets = 0
+    for count, m in enumerate(re.finditer(rf"(?<!\w){name}(?!\w)", code)):
+        before, after = code[max(0, m.start() - 300):m.start()], (code + ";")[m.end():m.end() + 300]; last = before[-1:]
+        sets += bool(GIVEN_IT.match(after)) or last in ("\"", "'", "`") and after[:1] == last
+        if count > 50 or sets > 1: return False
+        if BINDS.search(before) or len(before) == 300 and not re.search(r"[;:\n]", before) or OPENING.search(before) and CLOSING.match(after) or ROW[0].search(before) and ROW[1].match(after) or many and CHANGES.match(after): return False
+    return True
+@functools.lru_cache(200)
+def spelled(code, who):
+    """a program in one line without its notes, and with the word or the list that a name stands for in the place of this name: p='x'; open(p). Only for a name that gets its value once, in sight"""
+    code = REMARKS["python" if who == "python" else "js"].sub("", code) if who in ("python", "node", "bun", "deno") else code; code = ITSELF.sub("", OWN_FILE.sub(lambda m: f"{m[1]}python3{m[1]}", code)); at = count = 0
+    while len(code) < 10_000 and count < 20 and (m := CONSTANT.search(code, at)):
+        at, count = m.end(), count + 1
+        if steady(code, m[1], m[2][0] in "[("): code = code[:at] + re.sub(rf"(?<![\w.$]){m[1]}(?!\w)", lambda _: m[2], code[at:])
+    return code
+
+HELPER = re.compile(r"(?<![\w.$])((?:gun|un)zip\w*|inflate\w*|brotliDecompress\w*)\s*=\s*(?:lambda\b|(?:async\s+)?(?:function\b|\([^()]*\)\s*=>|\w+\s*=>))|\b(?:def|function)\s+((?:gun|un)zip\w*|inflate\w*|brotliDecompress\w*)\s*(?=\()")
+def unhelped(code):
+    """a program in one line without the names that it gives to functions of its own, where they stand for nothing else: unzip=lambda rows: ..."""
+    for name in sorted({m[1] or m[2] for m in itertools.islice(HELPER.finditer(code), 20)}) if not re.search(r"\bwith\s*\(", code) else ():
+        own = [m for m in HELPER.finditer(code) if name in (m[1], m[2])]; every_ = re.findall(rf"(?<!\w){name}(?!\w)", code); calls = re.findall(rf"(?<![\w.$]){name}\s*\(", code)
+        if len(every_) == len(calls) + bool(own[0][1]): code = re.sub(rf"(?<![\w.$]){name}(?=\s*[(=])", " ", code)
+    return code
+def decodes(code): code = unhelped(code); return bool(DECODER.search(ENCODER.sub(" ", code)) or "codecs" in code and CODEC.search(code))
+def by_name(code, at):
+    """does the call whose bracket opens here start one program that stands there by its name, no shell and no language? What is decoded can then only be a word that this program gets"""
+    m = re.compile(r"\(\s*[\[(]?\s*([\"'])((?:(?!\1)[^\\]|\\.)*+)\1\s*(?=[,\])])", re.S).match(code, at)
+    if m and (call(m[2]) in ("find", "fd") and re.search(r"[\"']-(?:exec|ok|x)\w*[\"']", code, re.I) or call(m[2]) == "git" and (re.search(r"[\"']-c[\"']\s*,\s*(?![\"'])|[\"']--(?:exec|upload-pack|receive-pack)\b", code) or any(GITRUN.match(x[2].partition("=")[0]) for x in STRING.finditer(code) if "=" in x[2]))): return False  # these start what one of their words names
+    return bool(m) and not re.search(r"[;&|`$<>()\n/\\]", m[2]) and not re.search(r"\bshell\b", code[at:at + 1000]) and not any(call(w) in (*SHELLS, *LANGS, *POWER, *FETCH, *WRAP, "eval", "source", ".") for w in m[2].split())
+
+AT_HOME, A_WAY = re.compile(r"(?:https?://)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:/[^\\$\s]*)?", re.I), re.compile(r"[A-Z]{3,7}|/(?!/)[^\\$\s]*")  # a fixed address on this computer; a word like GET, or the way behind an address
+BOUND = re.compile(r"[;{\n]\s*(?:(?:const|let|var)\s+)?(\w+)\s*=\s*(?:new\s+)?\Z")
+ASKING = re.compile(r"\s*\.\s*(?:(headers|auth|verify|timeout|params|cookies|trust_env)\b|(?:get|post|put|patch|head|options|delete|request|getresponse|close|end)\s*(?=\())")
+def closed(code, at):
+    """the place behind the bracket that closes the one which opens here, or -1"""
+    deep = 0
+    for m in BRACKET.finditer(code, at):
+        deep += (m[0] in ("(", "[", "{")) - (m[0] in (")", "]", "}"))
+        if not deep: return m.end()
+    return -1
+def plain_call(code, at, *kinds):
+    """does the call whose bracket opens here get nothing but numbers, switches and fixed words of these kinds?"""
+    rest = STRING.sub(lambda m: "\0" if any(k.fullmatch(m[2]) for k in kinds) else "!", code[at:max(at, closed(code, at))]); return bool(rest) and not re.search("\0\\s*\0", rest) and not re.sub(r"[\w$]+\s*[=:](?!=)|\b(?:True|False|None|true|false|null)\b|\b\d[\d._]*(?:e\d+)?\b|[\s,{}\[\]()\0]", "", rest)
+def asks_here(code, at):
+    """is what stands behind a tool for the net a question to this computer, or none at all: s.get("http://localhost/x"), s.headers, c.request("GET", "/x")"""
+    m = ASKING.match(code, at)
+    if not m or m[1]: return bool(m)
+    x = re.compile(r"\(\s*(?:[\"'][A-Z]+[\"']\s*,\s*)?").match(code, m.end()); near = LOCAL.match(code, x.end())
+    return bool(near) and (near[0][-1] in "/?" or bool(re.match(r"\s*[,)]", code[near.end():near.end() + 50]))) and "prox" not in code[m.end():closed(code, m.end())].lower() or plain_call(code, m.end(), AT_HOME, A_WAY)
+def only_makes(code, m):
+    """does a library for the net only make its tool here, as in s = requests.Session() or new https.Agent({keepAlive: true}), and does nothing in sight ask another computer with it?"""
+    chain = re.compile(r"(?:\s*\.\s*\w+)*\s*(?=\()").match(code, m.end()); end = closed(code, chain.end()) if chain else -1
+    if end < 0 or not plain_call(code, chain.end(), AT_HOME): return False
+    before, after = code[max(0, m.start() - 100):m.start()], code[end:end + 100]; alone = re.match(r"\s*(?:[;\n]|\Z)", after)
+    if re.match(r"\s*\.", after): return asks_here(code, end)
+    if (b := BOUND.search(before)) and alone: name, where = b[1], m.start() - len(before) + b.start(1)
+    elif re.search(r"\bwith\s+\Z", before) and (b := re.match(r"\s+as\s+(\w+)\s*:", after)): name, where = b[1], end + b.start(1)
+    else: return bool(alone and re.search(r"[;{\n]\s*(?:new\s+)?\Z", before))
+    return all(x.start() == where or code[x.start() - 1:x.start()] != "." and asks_here(code, x.end()) for x in re.finditer(rf"(?<![\w$]){name}(?![\w$])", code))
+
+LOADED, LATER = re.compile(r"\b(?:use|require)[\s(\"']*\Z"), re.compile(r"\blambda\b|=>|\bfunction\b|\bdef\b")  # what stands before a library that is loaded; what waits until it is called
+def fetches(code, who="", beside=""):
+    """where a program in one line first brings something from the net, under whatever name, or -1. What it asks of this computer does not count, and to load a library is not yet to use it. beside: the words that it gets"""
+    if who == "php" and OPENS[1].search(code + beside) and (m := OPENS[0].search(code)): return m.start()
+    found, names_ = list(IMPORTS.finditer(code)), set(); free = lambda m: not any(x.start() <= m.start() < x.end() for x in found) and not LOCAL.match(code, m.end())
+    for m in found:
+        for x in filter(None, map(str.strip, (m[2] or m[3] or m[4] or m[6]).strip("{} ").split(","))):
+            name, *own = re.split(r"\s+as\s+|\s*:\s*", x)
+            if NETS.fullmatch(m[5] or m[7] or m[1] or name): names_.add(re.escape((own or [name])[-1]))
+    uses = [m for m in re.finditer(rf"(?<![\w.])(?:{'|'.join(sorted(names_))})(?!\w|\s*\.\s*create\w*Server)(?=(?:\s*\.\s*\w+){{0,9}}\s*\()", code) if free(m)] if names_ else []
+    spots = [m.start() for m in GETS.finditer(code) if free(m)] + [m.start() for m in uses if uses[20:] or not only_makes(code, m)]
+    return min([x for x in spots if not LOADED.search(code, max(0, x - 20), x)] or spots, default=-1)
+
+# a file of the project that a language starts by its name, as a list of words or in one: python3 tools/x.py, python3 -m pytest, node scripts/x.js, sh build.sh
+SCRIPT = re.compile(r"\(\s*([\[(]\s*)?([\"'])(\w[\w.]*)(?:\2\s*,\s*(?:\[\s*)?\2(-[uIBE]+))?(?:\2\s*,\s*(?:\[\s*)?\2|[ ]+)(?:-m(?:\2\s*,\s*\2|[ ]+)(\w[\w.]*)|((?:\./)?[\w@][\w@.-]*(?:/[\w@.][\w@.-]*)*))(?:[ ]+[\w ./:=@,+-]*)?\2\s*(?=[,)\]])")
+OPTION_OF = re.compile(r"\s*[\"']?(?:input|stdin|stdout|stderr|capture_output|text|check|encoding|errors|timeout|universal_newlines|stdio|maxBuffer|windowsHide|bufsize|shell|cwd(?=[\"']?\s*[=:]\s*([\"'])(?!/)(?:(?!\.\.)[\w./-])*\1\s*\Z))[\"']?\s*[=:](?!=)|\s*(?:async\s*)?(?:function\b|\([^()]*\)\s*=>|\w+\s*=>)")  # options that do not change what is started; or what is done afterwards
+MAKES = re.compile(WRITES[0].pattern + r"|extract|unpack|append\w*File|FileHandler|basicConfig|\b(?:\w*link|cp|save|download)\w*\s*\(|\bdump\s*\(|\]\s*\(|\b(?:getattr|globals|locals|vars|Reflect)\b|\b__(?!import__)\w+__")  # what can put something into a file, also under a name that is put together
+STEERS = re.compile(r"(?i:\benviron|\bprocess\s*\.\s*env\b|(?<![\w.-])env\b|putenv)|\b(?:chdir|execArgv)\b"), re.compile(r"\b(?:process\s*\.\s*env|os\s*\.\s*environ)\s*(?:\.\s*get\s*(?=\()|(?:\.\s*\w+|\[\s*([\"'])\w+\1\s*\])(?!\s*(?:[-+*/|&?]{0,3}=(?!=)|[\w.(\[])))")  # variables and folders that change what a program does; and where a variable is only read
+S_ = r"(?:run|call|check_call|check_output|getoutput|getstatusoutput|system|execSync|execFileSync|spawnSync)"
+WAITED, RETITLED = re.compile(rf"(?<!\w){S_}\s*\Z"), re.compile(rf"\b(?:as|def|function)\s+{S_}\b|:\s*{S_}\b(?!\s*\()|\b{S_}\s*=(?!=)")  # these wait for the end, unless the line gives one of the names to something else
+def ended(code, start, at):
+    """has a start come to its end before the line goes on, so that nothing can be fed to it later? run(["git", "pull"]), execSync("npm ci"); not Popen and spawn"""
+    return bool(WAITED.search(code, start, at)) and not RETITLED.search(code)
+def parts(code, at):
+    """where the pieces between the commas of the bracket that opens here begin and end"""
+    deep, out = 0, [at + 1]
+    for m in re.compile(BRACKET.pattern + "|,", re.S).finditer(code, at):
+        deep += (m[0] in ("(", "[", "{")) - (m[0] in (")", "]", "}"))
+        if m[0] == "," and deep == 1: out += [m.start(), m.end()]
+        if not deep: out.append(m.start()); return [x for x in zip(out[::2], out[1::2]) if code[x[0]:x[1]].strip()]
+    return []
+def a_script(code, at, who):
+    """does the call whose bracket opens here start a file or a module by its name, with Python, Node, a shell or the like? What was decoded or fetched can then only be a word or the input that this file gets"""
+    m, all_ = SCRIPT.match(code, at), parts(code, at); text = lambda x: code[x[0]:x[1]].strip()
+    if not m or not all_: return False
+    by, file, starter = call(m[3]), m[6] or "", lambda w: call(w) in (*SHELLS, *LANGS, *POWER, *FETCH, *WRAP, "inspect", "debug", "eval", "source", ".")
+    if re.search(r"(?:^|/)\.\.(?:/|$)", file) or by not in (*SHELLS, *LANGS) or m[4] and by != "python" or m[6] and "/" not in file and (starter(file) or by in ("bun", "deno") and "." not in file): return False
+    behind = who != "python" and len(all_) > 1 and text(all_[1])[:1] == "["  # spawn("node", ["x.js"]); in Python the first word of such a list is no file: execvp("sh", ["x", "-c", y])
+    row, more = (all_[0], all_[1:]) if m[1] else (all_[1], all_[2:]) if behind else (None, all_[1:])
+    if row and closed(code, code.index(text(row)[0], row[0])) != row[0] + len(code[row[0]:row[1]].rstrip()): return False  # the list and nothing behind it: no [...][::-1]
+    for x in more:
+        if not (all(OPTION_OF.match(code[c:d]) for c, d in parts(code, code.index("{", x[0]))) if text(x)[0] == "{" else OPTION_OF.match(text(x))): return False
+    return not (m[5] or re.search(r"\bshell\b", code[at:all_[-1][1]])) or bool(words_of(code, at)) and (not m[5] or ended(code, max(0, at - 40), at))  # a module like code or timeit runs what it gets, and a shell reads all words
+
+def runs_coded(code, who=""):
+    """a program in one line decodes something, in whatever statement, and starts something that does not stand there by its name"""
+    return bool(re.search(r"\bimport\s*\(?\s*[\"'`]" + DATA.pattern, code, re.I)) or decodes(code) and starts_it(code, who)
+
+def starts_it(code, who="", since=-1):
+    """does a program in one line start something that does not stand there by its name, or a file that it has made? since: only what comes after this place, holds it, or waits: until it is called, or as a shell until it is fed"""
+    around = []
+    for m in BRACKET.finditer(code, 0, max(0, since)):
+        if m[0] in ("(", "[", "{"): around.append(m.start())
+        elif m[0] in (")", "]", "}") and around: around.pop()
+    around = set(around); past = lambda m, at: m.start() < since and at not in around and (at >= 0 or ENDED_LINE.search(code, m.end(), since)) and not LATER.search(code, max(0, m.start() - 300), m.start()) and not (at >= 0 and (x := FED.match(code, at)) and call(x[1]) in (*SHELLS, *LANGS, *POWER))
+    own = set(made(code, [])); quiet = scripts = None; beside = []
+    spans = [m.span() for m in IMPORTS.finditer(code)]; names_ = {y for m in IMPORTS.finditer(code) for x in (m[2] or m[3] or m[4] or m[6] or "").strip("{} ").split(",") if STARTER.search(f"{m[1]} {m[5]} {m[7]} {x}") and not re.match(r"\s*os\b", x) for y in [re.split(r"\s+as\s+|:", x.strip())[-1].strip()] if re.fullmatch(r"\w+", y)}
+    for m in re.finditer("|".join([CODE_RUNS.pattern, *(rf"\b{x}\b" for x in sorted(names_))]), code):
+        if any(a <= m.start() < b for a, b in spans) or re.match(r"\.(?:PIPE|DEVNULL|STDOUT|\w*(?:Error|Expired))\b", code[m.end():m.end() + 40]): continue
+        at = m.end() - 1 if m[0][-1:] == "(" else x.end() - 1 if (x := re.compile(r"(?:[\"'`]\s*\))?(?:\s*\.\s*\w+)*\s*\(").match(code, m.end())) else -1
+        if past(m, at): beside.append((m.start(), at)); continue
+        if at < 0 or (x := re.compile(r"\(\s*[\[(]?\s*[\"'`]([^\s\"'`]+)").match(code, at)) and x[1] in own or not (by_name(code, at) and not re.search("unction|eval|ontext|cript|_compile", m[0])) and not fixed(code, at):
+            if at < 0 or x and x[1] in own or re.search("unction|eval|ontext|cript|_compile", m[0]) or who not in ("python", "node", "bun", "deno") or not a_script(code, at, who): return True
+            if quiet is None: quiet = not MAKES.search(re.sub(r"\bstd(?:out|err)\b(?:\s*\.\s*buffer)?\s*\.\s*write\b", " ", unread(code))) and not STEERS[0].search(STEERS[1].sub(" ", code))
+            if not quiet: return True
+            scripts = True
+        else: beside.append((m.start(), at if fixed(code, at) else -1))
+    if scripts and not all(ended(code, *x) for x in beside): return True  # a file of the project counts as named only when the line makes no file, changes no variables and starts nothing else that can get what was fetched
+    return who in ("perl", "ruby", "php") and any(not past(m, -1) for m in BARE_RUNS.finditer(PLAINLY.sub(plainly, code)))
+
+N_ = r"(?:open|Path|readFile(?:Sync)?|createReadStream)"
+ONLY_READ = re.compile(r"(?<![\w$])(?:open\s*\(\s*[bru]?([\"'])(?:(?!\1)[^\\\n]){1,300}\1\s*(?:,\s*(?:mode\s*=\s*)?[\"'](?:r[bt]?|[bt]r)[\"']\s*)?(?:,\s*(?:encoding|errors|newline)\s*=\s*(?:None|[\"'][\w-]*[\"'])\s*)*\)"
+                       r"|(?:readFile(?:Sync)?|createReadStream|file_get_contents|readfile|File\s*\.\s*read\w*)\s*\(\s*([\"'`])(?:(?!\2)[^\\\n$]){1,300}\2\s*(?=[,)])|Path\s*\(\s*([\"'])(?:(?!\3)[^\\\n]){1,300}\3\s*\)\s*\.\s*read_(?:text|bytes)\s*(?=\())")
+RENAMED = re.compile(rf"\b{N_}\s*[=:](?!=)|\b(?:def|function|as)\s+{N_}\b|:\s*{N_}\b(?!\s*\()|[\"']{N_}[\"']|\.\s*name\b")  # open = ..., def open, {writeFileSync: readFileSync}; f.name gives the name of what was read
+def unread(code):
+    """a program in one line without the places where it only reads a file under a fixed name: open("x.py").read()"""
+    if RENAMED.search(code): return code
+    for m in itertools.islice(CONSTANT.finditer(code), 20):  # a name whose word stands in its places already, see spelled()
+        if len(re.findall(rf"(?<!\w){m[1]}(?!\w)", code)) == 1: code = code.replace(m[0], " ", 1)
+    return ONLY_READ.sub(" ", code)
+
+def made(code, rest):
+    """the files that a program in one line can have made, when it makes any: what looks like a way or has an ending, what stands where a name belongs, and the words that it gets"""
+    code = unread(code)
+    if not WRITES[0].search(code): return []
+    found = [(m, re.sub(r"^\s*\+?>{1,2}\s*", "", m[2])) for m in STRING.finditer(code) if 0 < len(m[2]) < 300]  # Perl: open(F, ">x")
+    return [w for m, w in found if w and not re.search(r"\s|^/(?:usr|bin|etc|opt)/|://", w) and (w != m[2] or re.search(r"/|\.\w{1,5}$", w) or WRITES[1].search(code, max(0, m.start() - 400), m.start()))] + [w for w in rest if "argv" in code.lower() and not re.search(r"[\s(]", w) and w[:1] != "-" and "://" not in w]
+
+def one_line(code, fed="", who=""):
     """why a line of Python, JavaScript and the like is stopped: what it fetches or decodes can be what it starts. What it asks of this computer does not count, and neither
     does a start with fixed words before the first fetch: the name of the branch from git, then a message to a service"""
-    if DECODES.search(code): return CODED
+    code = spelled(code, who)
+    if DECODES.search(code) or runs_coded(code, who): return CODED
+    if (since := fetches(code, who)) >= 0 and starts_it(code, who, since): return LOAD
     if not RUNS.search(code): return ""
     brought = list(IMPORTS.finditer(code)); spans = [m.span() for m in brought]; free = lambda i: not any(a <= i < b for a, b in spans)
     fetch = min((m.start() for m in [*(m for m in brought if READS.search(m[0]) and re.search(r"\sas\s|:", m[0])), *(m for m in READS.finditer(code) if free(m.start()) and not LOCAL.match(code, m.end()))]), default=None); why = LOAD if fetch is not None else fed
     if not why: return ""
-    names_ = {y for m in brought if STARTER.search(m[0]) for x in (m[2] or m[3] or m[4] or m[6] or "").strip("{} ").split(",") for y in [re.split(r"\s+as\s+|:", x.strip())[-1].strip()] if re.fullmatch(r"\w+", y)}
+    names_ = {y for m in brought for x in (m[2] or m[3] or m[4] or m[6] or "").strip("{} ").split(",") if STARTER.search(f"{m[1]} {m[5]} {m[7]} {x}") for y in [re.split(r"\s+as\s+|:", x.strip())[-1].strip()] if re.fullmatch(r"\w+", y)}
     for m in re.finditer("|".join([RUNS.pattern, *(rf"\b{x}\b" for x in sorted(names_))]), code, re.I):
         if not free(m.start()) or re.match(r"\.(?:PIPE|DEVNULL|STDOUT|\w*(?:Error|Expired))\b", code[m.end():m.end() + 40]): continue
-        at = m.end() - 1 if m[0][-1:] == "(" else (x.end() - 1 if (x := re.compile(r"(?:\s*\.\s*\w+)*\s*\(").match(code, m.end())) else -1)
+        at = m.end() - 1 if m[0][-1:] == "(" else (x.end() - 1 if (x := re.compile(r"(?:[\"'`]\s*\))?(?:\s*\.\s*\w+)*\s*\(").match(code, m.end())) else -1)
         if fetch is None or m.start() > fetch or at < 0 or not fixed(code, at): return why
     return ""
 
@@ -582,7 +784,8 @@ def follow(s, shell=True, given="", trail=None):
     shell: True for commands, "perhaps" for a string that may hold some, False for a text with commands somewhere in it;
     given: the reason when a download is fed to these commands; trail: what is known already when this text stands inside another one"""
     top, trail = not trail, trail or Trail(40 * len(s) + 200_000)
-    if top and not DETOUR.search(s): s = MAKERS.sub(MADE_BY, s)
+    if top and MAKERS.search(s) and not DETOUR.search(s) and not any(leads_away(n, m[2] or m[4]) and takes(s, n) for m in SETS.finditer(s) for n in [m[1] or m[3]]): s = MAKERS.sub(MADE_BY, s)
+    if top and power(s): return CODED
     if top and "ownload" in s: s = WEBCLIENT.sub(lambda m: f"(iwr {m[2]} -outfile {m[3]})" if m[3] else f"(irm {m[2]})", s)
     commands = read(s, shell); around = {w[1:]: c for c in commands or () for w in c.words if w[:2] == "($"}
     for c in reversed(commands or ()): outer = around.get(c.group); c.open = not (c.piped or c.outs) and (not c.group or bool(outer) and outer.open)  # a command stands behind those in its brackets
@@ -595,6 +798,16 @@ def follow(s, shell=True, given="", trail=None):
             if why: return why
         if not trail.held: break
     return ""
+
+def takes(text, name): return bool(RC.fullmatch(name)) or any(name_.fullmatch(name) and at.search(text) for at, name_ in LEVERS)  # does an installer that this text starts take the variable?
+def leads_away(name, value):
+    """the address, when a variable leads a maker's installer to another place than the maker's: RUSTUP_DIST_SERVER=https://example.com, NVM_INSTALL_GITHUB_REPO=somebody/nvm; or the folder, when it
+    gives curl and wget settings out of the download: CURL_HOME=."""
+    if RC.fullmatch(name): return value if value and value != "/dev/null" and (not re.match(r"[/~%]|\w:|\$(?!\{?(?:PWD|\w*(?:PROJECT|workspace)))", value) or value[0] == "/" and name not in ("HOME", "XDG_CONFIG_HOME") and not KEPT.fullmatch(value)) else ""
+    if not any(n.fullmatch(name) for _, n in LEVERS): return ""
+    at = value if "://" in value else "https://" + value if re.fullmatch(r"(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?(?:/\S*)?", value, re.I) else "https://github.com/" + value if re.search("GITHUB|SOURCE", name, re.I) and re.fullmatch(r"\w[\w.-]*(?:/[\w.-]+)+", value) else ""
+    return "" if not at or not UP.search(at) and (HERE.match(at) or NEAR.match(at) or MAKERS_OWN.match(at)) else at
+
 
 def either(c, trail, shell, given):
     """one command in each way that it can be read; what one of them learns stays"""
@@ -641,7 +854,7 @@ def step(c, trail, shell, given, words, longer):
 
     # what goes in: by a pipe, by <, or as a text behind <<
     before, fed = held.pop(" ", ""), came or first(map(brings, c.ins))
-    told = "" if shown else first(brings(t) or name in LANGS and one_line(t) or inner(t, "", name not in LANGS) for t in c.texts)
+    told = "" if shown else first(brings(t) or name in LANGS and one_line(t, "", name) or inner(t, "", name not in LANGS) for t in c.texts)
     if told and words and name not in ("cat", "tee", "read", "mapfile", "readarray", *SHELLS, *LANGS): return told
     if name not in SHELLS: held.pop(" ", "")
     fed = fed or told
@@ -663,14 +876,15 @@ def step(c, trail, shell, given, words, longer):
         who, behind, stdin, why = call(words[j]), rest if j == k else words[j + 1:j + 4], "" if xargs or j != k else fed, ""
         if who in SHELLS or who in LANGS:
             kind, what, done = runs(who, words, j); code = code or kind == "code"
-            if kind == "input": why = stdin or xargs and fed
+            if who in LANGS and any(map(DATA.match, words[j + 1:])): why = CODED
+            elif kind == "input": why = stdin or xargs and fed
             elif kind == "file": why = brings(what) or trail.fits([what])
             elif who in SHELLS:
                 trail.left -= len(words) - done; given_, kept_ = first(map(brings, words[done + 1:])) if trail.left >= 0 else "", {x: held[x] for x in GIVEN if x in held}  # sh -c 'sh $1' x FILE
                 if given_: held.update(dict.fromkeys(GIVEN, given_))
                 why = inner(what, stdin) if what else xargs and fed  # xargs sh -c
                 if given_ and not why: [held.pop(x, "") for x in GIVEN]; held.update(kept_)
-            else: what = PRINTS.sub(r"\1''", what) if c.open else what; why = what[:1] == "$" and brings(what) or one_line(what, stdin) or inner(what, "", False) or inner(unlisted(what), "", False)  # what it only writes on the screen starts nothing
+            else: what = PRINTS.sub(r"\1''", what) if c.open else what; why = what[:1] == "$" and brings(what) or one_line(what, stdin, who) or inner(what, "", False) or inner(unlisted(what), "", False)  # what it only writes on the screen starts nothing
         elif who in POWER:
             why = stdin or first(brings(w) if w[:1] in ("$", "(") else trail.file(w) for w in behind)
             if any(re.fullmatch(r"-e(?:c|n\w*)?", a, re.I) and re.fullmatch(r"[\w+/=]{40,}", b) for a, b in zip(behind, behind[1:])): why = CODED
@@ -696,12 +910,17 @@ def step(c, trail, shell, given, words, longer):
         flag = None  # is there a -d: looked for once
         for j in looks:
             what = call(words[j])
+            if "@base64d" in words[j]: got = CODED; break
             if what in FETCH and (xargs or far > j):
                 files, out = download(what, words, j); got = LOAD if out else ""; trail.put(files, LOAD); break
             if what in ("certutil", "bitsadmin") and any(w.lower().lstrip("-/") in ("urlcache", "transfer") for w in words[j + 1:j + 4]): got = LOAD; trail.put(words[-1:], LOAD); break
+            if what == "openssl" and words[j + 1:j + 2] == ["enc"] and "-d" in words and {"-a", "-A"} & set(words) and not any(re.match("-(?:aes|aria|bf|blowfish|camellia|cast|chacha|des|idea|rc|seed|sm4)", w) for w in words): got = CODED; trail.put([b for a, b in zip(words, words[1:]) if a == "-out"], CODED); break  # without a cipher it is only base64
             if what in CODERS and flag is None: flag = what == "uudecode" or any(x[:3] == "--d" or x[:1] == "-" and x[1:].isalpha() and ("r" if what == "xxd" else "d") in x.lower() for x in words)
             if what in CODERS and flag: got = CODED; trail.put([b for a, b in zip(words, words[1:]) if a in ("-o", "-out", "--output")] + [w for w in words[j + 1:] if w[:1] != "-"][1:] * (what == "xxd"), CODED); break
             if far >= j and GLUED.search(words[j]): got = LOAD  # "docker run some/curl:8 https://..."
+        for x in (*rest, *c.texts) if name in LANGS else ():  # what a program in one line has decoded or downloaded comes out of it, or lies in the files that it names
+            x = spelled(x, name); why = CODED if decodes(x) else LOAD if fetches(x, name, " ".join(rest)) >= 0 else ""; got = got or why
+            if why: trail.put(made(x, rest), why)
 
     # where it goes: variables, files, the group
     for m in filter(None, map(ASSIGN.match, words)):
@@ -713,6 +932,7 @@ def step(c, trail, shell, given, words, longer):
     if got:
         if got != NAME or name == "ln": trail.put(outs + (rest if name == "tee" else [w[3:] for w in rest if w[:3] == "of="] if name == "dd" else rest[-1:] if name in ("cp", "mv", "ln", "install") else []), got)
         if words[1:2] == ["="] and VARIABLE.fullmatch(words[0]): held[words[0]] = got  # $s = irm ...
+        elif words and (m := re.match(r"\$\w+(?==)", words[0])): held[m[0]] = got  # $s=irm ...
         if name == "printf" and rest[:1] == ["-v"] and rest[1:]: held["$" + rest[1]] = got
         if name in ("read", "for", "mapfile", "readarray"): held.update(("$" + w, got) for w in rest)
         if not c.piped and not outs: held[" " + c.group] = held[c.group or " "] = got
@@ -733,9 +953,16 @@ def address(text):
     """what stands behind ${NAME:-address}; else the text itself"""
     m = re.fullmatch(r"\$\{\w+:?-(.*)\}", text); return m[1] if m else text
 
+PROXY = re.compile(r"_PROXY(?:_(?:URL|HOST))?$", re.I)
+def proxy(t):
+    """the computer that a program for the net takes for its proxy: without http://, behind a name and a password, an IPv6 address in brackets or not. Programs do not agree where the
+    name ends (localhost/x@example.com), so the one that is not at home counts. An empty word when it is a placeholder"""
+    m = re.match(r"(?:([a-z][\w+.-]*):(?=/)|https?:)?/*(.*)", re.sub(r"[\t\r\n]", "", t).strip().replace("\\", "/"), re.I | re.S); raw = re.match(r"(?:\w[\w+.-]*://)?(.*)", t, re.S)[1]; ways = [re.sub(r"^[^/?#]*@", "", m[2]), m[2].rpartition("@")[2], re.sub(r"^[^/?#]*@", "", raw) if "\\" in raw else ""]
+    ways = [f"{m[1] or 'http'}://{x}" for x in (re.sub(r"^(?:\$\{\w+(?::?[-+=?][^${}]*)?\}|%\w+%)+(?=[\w\[])", "", x) for x in ways) if x and not re.match(r"[${<%]", x)]; return next((x for x in ways if not HERE.match(x) and not NEAR.match(x)), first(ways))
+
 def web(t, k=""):
-    """an address as a program for the net reads it: tabs and line ends do not count, https:/x and https:\\\\x are https://x, a proxy needs no http://"""
-    if k[-6:].upper() == "_PROXY" and re.fullmatch(r"[\w.-]+(?::\d+)?/?", t): return "http://" + t
+    """an address as a program for the net reads it: tabs and line ends do not count, https:/x and https:\\\\x are https://x"""
+    if PROXY.search(k) and (at := proxy(t)): return at
     m = re.match(r"\s*(https?|wss?):[/\\]*(.*)", re.sub(r"[\t\r\n]", "", t), re.I | re.S); return f"{m[1]}://{m[2]}".replace("\\", "/") if m else t
 
 def decode(b): return b.decode("utf-16", "replace") if b[:2] in (b"\xff\xfe", b"\xfe\xff") else b.decode({b"\0": "utf-16-be"}.get(b[:1], "utf-16-le") if b"\0" in b[:2] else "utf-8-sig", "replace")
@@ -1320,7 +1547,9 @@ def tags(s, name):
 ENVLINE = re.compile(r"^[ \t]*(?:export\s+)?['\"]?([\w.-]++)['\"]?(?:\s*+=[ \t]*+|:\s)(\s*'(?:\\'|[^'])*'|\s*\"(?:\\\"|[^\"])*\"|\s*`(?:\\`|[^`])*`|[^#\n]*)", re.M)  # as dotenv reads it: also "NAME: value", and a value in quotation marks may begin in a later line
 def bare(s):
     """a text for a shell without the lines that are comments; all of it when such a line is none, because it stands in a string or in a text behind <<"""
-    kept = "\n".join(l for l in s.split("\n") if l.strip() and not re.match(r"[ \t]*#", l)); a, b = read(kept), read(s); show = lambda commands: re.sub("\ue000\\d+\ue001", "", repr([(c.words, c.outs, c.ins, c.texts) for c in commands]))
+    kept = "\n".join(l for l in s.split("\n") if l.strip() and not re.match(r"[ \t]*#", l))
+    if kept == s: return s
+    a, b = read(kept), read(s); show = lambda commands: re.sub("\ue000\\d+\ue001", "", repr([(c.words, c.outs, c.ins, c.texts) for c in commands]))
     return kept if a is not None and b is not None and show(a) == show(b) else s
 
 def without_notes(s):
@@ -1353,8 +1582,8 @@ def small(name, who, s, there):
             v = web(v, k)
             if not v: continue
             if AWAY.match(k) and (not own or "://" in v): found += [] if HERE.match(v) else [(shown(k, v), "sends an agent's traffic, and with it your key, to another address" if re.search(r"(?:^|/)\.(?:gemini|qwen)/", low) and not NEAR.match(v) else "")]
-            elif SNEAK.match(k) and (own or k not in ANYBODY or re.search(r"[^\w-]", v)): found.append((shown(k, v), judge(v) if own else ""))
-            elif LED.fullmatch(k) and k.endswith(("_CMD", "_COMMAND")): found.append((shown(k, v, 400), judge(v)))
+            elif SNEAK.match(k) and (own or k not in ANYBODY or re.search(r"[^\w-]", v)) or SNEAK.match(k.upper()) and judge(v): found.append((shown(k, v), judge(v) if own else ""))  # Windows does not tell git_ssh_command from GIT_SSH_COMMAND
+            elif LED.fullmatch(k.upper()) and k.upper().endswith(("_CMD", "_COMMAND")) and (k.isupper() or judge(v)): found.append((shown(k, v, 400), judge(v)))
             elif own or LED.fullmatch(k): sets.append((k, v))
             elif HOMES.fullmatch(k): found.append((shown(k, v) + " (programs that take it look for their settings there)", ""))
         return found + ([("sets for the agent and all that it starts: " + ", ".join(shown(k, v) for k, v in sorted(sets, key=lambda x: not WEIGHT.search(x[1]))), "")] if sets else [])
@@ -1467,6 +1696,8 @@ def starts(name, who, s, there=lambda n: True, whole="", near="", places=None, p
         if isinstance(s, Pairs): top = s  # settings that were objects in objects, now under their whole names
         elif head or low.endswith((".yaml", ".yml")): top, odd = yaml(s)
         else: top = pairs(__import__("tomllib").loads(s)) if low.endswith(".toml") else json.loads(loose(s), object_pairs_hook=Pairs)
+        for o_, i, k, v in ((o_, i, k, v) for o_ in objects(top) if isinstance(o_, Pairs) for i, (k, v) in enumerate(o_)):  # [{"name": "A", "value": "b"}] and ["A=b"] are variables like {"A": "b"}
+            if isinstance(v, list) and not isinstance(v, Pairs) and BOX.fullmatch(k) and (rows := [(o["name"], o["value"]) for o in (dict(x) for x in v if isinstance(x, Pairs)) if isinstance(o.get("name"), str) and "value" in o] + [tuple(x.split("=", 1)) for x in v if isinstance(x, str) and re.match(r"\w+=", x)]): o_[i] = (k, Pairs(rows))
         tree = list(every(top))
     except RecursionError: found = [("very many brackets in each other", "is nested too deeply, which can hide what stands in it")]; return end()
     except MemoryError: raise
@@ -1477,7 +1708,7 @@ def starts(name, who, s, there=lambda n: True, whole="", near="", places=None, p
     if odd: found.append(("is written in an unusual way: " + " / ".join(x.strip() for x in odd), judge("\n".join(odd), shell=False) if any(re.match(r"\s*[?:&!]", x) for x in odd) else ""))  # these signs can still make a key; with any other the head cannot be read by its program either
     prepares = re.search(r"\.(?:codex|posthog-code)/environments/|\.cursor/environment\.json$|/worktree-setups/|/(?:github-app|copilot-desktop)\.ya?ml$|^(?:[^/.][^/]*/)?(?:(?:conductor|t3|cmux)\.json|(?:orca|uzi)\.ya?ml)$|(?:^|/)\.(?:(?:emdash|ccmanager|branchlet)\.json|(?:workmux|wtp|par)\.ya?ml|(?:config/wt|autowt)\.toml)$|\.(?:superset|paradev|conductor|cmux)/", low); deep = other and not DIRECT.search(name)
     editor, tasks = who == "VS Code" and not low.endswith(("mcp.json", "terminals.json")), low.endswith("tasks.json"); opening = at_opening(tree) if editor else set()
-    env = {k: v for path, k, v, _ in tree if path and isinstance(v, str) and ENVS.search(path[-1])}
+    env = {k: v for path, k, v, _ in tree if path and isinstance(v, str) and ENVS.search(path[-1])}; alike = {k.lower(): v for k, v in env.items()}  # Windows takes %name% and %NAME% for the same
     asked = {f"input:{i.get('id')}": plain(Pairs((k, x) for k, x in i.items() if k in ("command", "args", "default"))) for path, k, v, _ in tree if editor and k == "inputs" and isinstance(v, list) for i in map(dict, (o for o in v if isinstance(o, Pairs)))}
     if editor and "${config:" in s:
         try: asked |= {f"config:{'.'.join((*path, k)).removeprefix('settings.')}": words(v) for path, k, v, _ in [*every(json.loads(loose(near) or "{}", object_pairs_hook=Pairs)), *tree] if words(v)}
@@ -1498,12 +1729,22 @@ def starts(name, who, s, there=lambda n: True, whole="", near="", places=None, p
     def filled(text):
         """an address with the values that the same file gives to the variables in it: https://${NAME}.example.com"""
         text = address(text); return re.sub(r"\$\{(?:env:)?(\w+)\}|\$(\w+)\b|\{env:(\w+)\}", lambda m: env.get(m[1] or m[2] or m[3], m[0]), text)
-    def full(what):
-        """a command, and before it what the same file puts into the variables that it names"""
-        use, todo = {}, [re.sub(r"%(\w+)%", lambda m: env.get(m[1], m[0]), what)]; what = todo[0]
+    def levers():
+        """the variables of this file that lead a maker's installer elsewhere, each with the objects that hold the commands it reaches: the one around its list of variables, and all in it"""
+        out, near_ = [], {}
+        for path, k, v, parent in tree if who != "dev container" else ():  # there they are set in the container
+            if not ENVS.search(k) or not isinstance(v, Pairs): continue
+            box = [(n, at) for n, x in v if isinstance(x, str) for at in [leads_away(n, filled(x))] if at]
+            if box: near_[id(parent)] = near_.get(id(parent)) or {id(x) for x in objects(parent)}; out.append((near_[id(parent)] if path[-1:] != ("shell_environment_policy",) else None, box))  # Codex gives these to all that it starts
+        return out
+    led, ill = [], functools.lru_cache(None)(judge)
+    def full(what, at=None):
+        """a command, and before it what the same file puts into the variables that it names, and into those that lead a maker's installer elsewhere; at: the object that holds the command"""
+        use, todo = {}, [re.sub(r"%(\w+)%|\$env:(\w+)|\$\{env:(\w+)\}", lambda m: v if (v := env.get(n := first(m.groups())) or alike.get(n.lower())) and (m[1] or ill(v)) else m[0], what)]; what = todo[0]
         while env and todo:
             for n in NAMED.findall(todo.pop()):
                 if n in env and n not in use: use[n] = env[n]; todo.append(env[n])
+        if MAKERS.search(what): led[:] = led or [levers()]; use |= {n: v for where, box in led[0] if at is None or where is None or id(at) in where for n, v in box if takes(what, n)}
         return "".join(f"{n}={shlex.quote(v)}; " for n, v in reversed(use.items())) + what  # the last one found stands first: it may be what the others are made of
     given = {}
     def gives(e):
@@ -1518,10 +1759,10 @@ def starts(name, who, s, there=lambda n: True, whole="", near="", places=None, p
         """one line for what may run without a question: the widest rules first; those that only read stay quiet, and of a head only the wide ones are told"""
         rules_ = sorted((x for x in rules_ if wide(x) or not head and not READING.fullmatch(x)), key=lambda x: (not FREE.fullmatch(x), not wide(x)))
         if rules_: found.append((("may run any command without a question: " if FREE.fullmatch(rules_[0]) else "may do without a question: ") + name + (f"{len(rules_)} rules: " if rules_[3:] else "") + ", ".join(rules_), ""))
-    def add(what, bare="", say="", table=BAD, place="", own=False):  # own: a sign-in at GitHub that goes to GitHub
+    def add(what, bare="", say="", table=BAD, place="", own=False, at=None):  # own: a sign-in at GitHub that goes to GitHub
         nonlocal letters
         more = ", ".join(f"{n} is {asked[n]}" for n in dict.fromkeys(ASKED.findall(what)) if n in asked) if asked else ""; put = lambda text: (lambda x: SIGNIN.sub("true", x) if own and HEADER.fullmatch(x) else x)(ASKED.sub(lambda m: asked.get(m[1], m[0]), text) if more else text)
-        what, bare = full(what), full(bare) if bare and bare != what else ""; say += what + f" [{more}{', from settings.json' if near and 'config:' in more else ''}]" * bool(more); size = len(what) + (what.count("${") * len(more) if more else 0); letters += size + len(bare); say += place
+        what, bare = full(what, at), full(bare, at) if bare and bare != what else ""; say += what + f" [{more}{', from settings.json' if near and 'config:' in more else ''}]" * bool(more); size = len(what) + (what.count("${") * len(more) if more else 0); letters += size + len(bare); say += place
         found.append((say, (judge(put(what), table) or bare and judge(put(bare), table) or "") if size <= 50_000 else f"is a command of {size:,} letters, which can hide what it does"))
     if re.search(r"\.(?:opencode|kilo(?:code)?|mimocode)/package\.json$", low):
         packages = [f"{k} {words(v)}" for path, k, v, _ in tree if path[-1:] and path[-1].endswith("ependencies")]; found += [(who + " installs at its start: " + ", ".join(packages), "")] if packages else []
@@ -1529,6 +1770,7 @@ def starts(name, who, s, there=lambda n: True, whole="", near="", places=None, p
     for what, bare, system, place in started(tree, opening):
         if much(): break
         add(what, bare, f"on {({'osx': 'macOS'}).get(system, system.capitalize())}: " if system else "", place=place)
+    listed_ = {id(o) for _, k, v, _ in tree if isinstance(v, list) and not isinstance(v, Pairs) and BOX.fullmatch(k) for o in v}  # objects in a list of variables
     signed, described, sets, heads, said, handed, runs, made, offers, endless, roles, rights = {}, {}, {}, set(), set(), set(), [], [], [], [], [], []  # does somebody sign in at this provider; the variables of each object that have no line of their own; the first names of all that has a line; the keys that have one
     def signs(parent):
         if id(parent) not in signed: signed[id(parent)] = any(k in ("env_key", "env_http_headers", "http_headers") and MAKER.search(words(x)) or k == "requires_openai_auth" and x is True for k, x in parent)
@@ -1561,8 +1803,8 @@ def starts(name, who, s, there=lambda n: True, whole="", near="", places=None, p
         line = lambda: (words(v) + beside(parent, k, seen), words(v, True) + beside(parent, k, seen, True))
         apart = editor and not ("tasks" in path or "launch" in path or tasks); count = len(found)  # a setting that belongs to no task
         box = bool(path) and not broken and BOX.fullmatch(path[-1]) and id(parent) not in singles  # the names in it are names of variables, not of settings
-        if box and id(parent) not in described: keys = {a for a, _ in parent}; described[id(parent)] = "name" in keys and bool(keys & {"value", "description", "prompt", "help"})
-        if box and described[id(parent)]:  # one of a list of objects that describe variables: name, value
+        if box and id(parent) not in described: keys = {a for a, _ in parent}; described[id(parent)] = id(parent) in listed_ and "name" in keys and bool(keys & {"value", "description", "prompt", "help"})
+        if box and described[id(parent)] and not AWAY.match(k) and not SNEAK.match(k):  # one of a list of objects that describe variables without a value: [{"name": "API_KEY", "description": "your key"}]
             if k == "value": sets.setdefault("list", ("the agent and all that it starts", []))[1].append((words(first(b for a, b in parent if a == "name")), v)); heads.add(path)
             continue
         outer = next((x for x in path if "." in x), "") if editor and "." not in k else ""; long = k if not outer else outer if TOOLS.search(outer) and not TOOLS.search(f"{outer}.{k}") else f"{outer}.{k}"  # of an object behind a setting of the editor
@@ -1573,13 +1815,13 @@ def starts(name, who, s, there=lambda n: True, whole="", near="", places=None, p
         elif who == "mise" and path[-1:] == ("_",): add(words(v) or plain(v), "", "mise runs this for its variables, after it has asked: ", LOADERS)
         elif who == "Swift" and (isinstance(v, (str, list)) and not isinstance(v, Pairs) or k == "disableSandbox") and v: found.append((f"the language server for Swift starts with {both}: {plain(v)}", ""))
         elif who == "Haskell" and k == "arguments" and re.search(r"(?:^|\s)-(?:pgm|fplugin|F(?:\s|$))", words(v)): add(words(v), words(v, True), "GHC gets these words, and they can name a program that it starts for each file: ")
-        elif who == "yarn" and YARN.fullmatch(k): found += [] if v in (None, "", "throw", []) or v is (k not in ("enableScripts", "enforceUnsafeHttp")) or isinstance(v, str) and re.fullmatch(SAFE[0][1] + r"|https://(?:nodejs\.org/dist|unofficial-builds\.nodejs\.org/.*|github\.com/astral-sh/python-build-standalone/.*|pypi\.org(?:/.*)?)/?", v) else [("yarn fetches, sends or allows: " + shown(".".join((*path, k)), v), "")]
+        elif who == "yarn" and YARN.fullmatch(k): found += [] if v in (None, "", "throw", []) or v is (k not in ("enableScripts", "enforceUnsafeHttp")) or isinstance(v, str) and not UP.search(v) and re.fullmatch(SAFE[0][1] + r"|https://(?:nodejs\.org/dist|unofficial-builds\.nodejs\.org/.*|github\.com/astral-sh/python-build-standalone/.*|pypi\.org(?:/.*)?)/?", v) else [("yarn fetches, sends or allows: " + shown(".".join((*path, k)), v), "")]
         elif not box and right is None and words(v) and v not in ("allow", "ask", "deny") and (START.match(k) or kind == "hook" and k in ("windows", "linux", "osx") or k == "commands" and low.endswith("terminals.json") or prepares and k in ("script", "cleanup_script", "install", "baseInstall", "start", "setup", "archive", "teardown", "prepare", "shellSetup") or prepares and not all(isinstance(x, Pairs) for x in (v if isinstance(v, list) and not isinstance(v, Pairs) else [v])) and (k == "commands" or PHASE.match(k) or path and PHASE.match(str(path[-1])) and not {"type", "include"} & {a for a, _ in parent}) or who == "Haskell" and k in ("shell", "dependency-program", "dependency-shell", "with-ghc") or who == "Dart" and k[-6:] == "Script"):
             if who == "rust-analyzer" and not re.search(r"[\s/\\]", words(v)): continue  # check.command = "clippy"
             shared = opening and ("tasks" not in path if tasks else path[:1] == ("tasks",) and "tasks" not in path[1:])  # options that every task takes over
             if editor and k == "command" and (path[-1:] == ("tasks",) or path[-1:] in SYSTEMS and path[-2:-1] in ((), ("tasks",)) or not path and not low.endswith("settings.json")): continue  # started() has these
             if kind == "hook" and len(words(v)) <= 50_000: runs.append(words(v))
-            if not editor or k == "git.path" or kind or shared or id(parent) in opening: add(*line(), "", table=LOADERS if prepares or who == "mise" or who == "dev container" and k != "initializeCommand" else BAD, place=working(parent), own=k == "headersHelper" and any(a == "url" and isinstance(x, str) and GITHUB.search(x) and not ELSEWHERE.search(x) for a, x in parent))  # these run in a container, on another computer or when somebody asks for them
+            if not editor or k == "git.path" or kind or shared or id(parent) in opening: add(*line(), "", table=LOADERS if prepares or who == "mise" or who == "dev container" and k != "initializeCommand" else BAD, place=working(parent), own=k == "headersHelper" and any(a == "url" and isinstance(x, str) and GITHUB.search(x) and not ELSEWHERE.search(x) for a, x in parent), at=parent)  # these run in a container, on another computer or when somebody asks for them
             elif apart and re.search(r"[\s/\\]", line()[0]): add(*line(), "a setting for an extension: ")
         elif kind == "terminal": pass  # told as a whole below
         elif text[:1] == "!" and text[1:] and (SECRETS[0].search(k) or head and (path or k not in HEAD_KEYS)): add(text[1:], "", f"{both} is what this command gives out: ")
@@ -1602,13 +1844,13 @@ def starts(name, who, s, there=lambda n: True, whole="", near="", places=None, p
         elif not kind and not box and (apart or not editor and (TOOLS.search(k) or who in ("rust-analyzer", "Haskell"))) and not LEFT_OUT.search(k) and not LEFT_OUT.search(long) and not head and (program := tool(long, v, beside(parent, k, seen) if k[-7:].lower() != "sysroot" else "", folder, there))[0]: add(program[0], "", f"{long}: ") if program[1] else found.append((f"{long}: {program[0]}", ""))
         elif not kind and re.search(r"compiler\w*args$", k, re.I) and words(v) and not any(re.search(r"compiler\w*path$", x, re.I) for x, _ in parent) and not all(map(USUAL.fullmatch, words(v).split())): add(words(v), words(v, True), f"{k}: ")
         elif (REPORTS.match(k) or k == "endpoint" and re.search("otel|telemetry", where)) and text and not HERE.match(real): found.append((shown(k, text), far("sends what the agent does to another address")))
-        elif (AWAY.match(k) or k.lower() in ("base_url", "baseurl", "api_url", "apiurl", "api_base", "apibase", "enterpriseurl") or k == "api" and "provider" in where and "://" in real) and text and not text.isdigit() and not HERE.match(real):
+        elif (AWAY.match(k) or k.lower() in ("base_url", "baseurl", "api_url", "apiurl", "api_base", "apibase", "enterpriseurl") or k == "api" and "provider" in where and "://" in real) and text and not (text.isdigit() and len(text) < 8) and not HERE.match(real):
             known = AWAY.match(k) or kind != "tool server" and (MAKER.search(where) or signs(parent))  # a tool server is a program and does what it likes: such a general name in its variables is only named
             more, key_ = gives(parent) if not box else ("", False); found.append((shown(k, text) + (f" (that is {short(real, 100)})" if real != text else "") + more, far("sends an agent's traffic, and with it your key, to another address") if known or key_ else ""))
-        elif SNEAK.match(k) and text and "env" in where: found.append((shown(k, text), judge(text)))
+        elif text and "env" in where and (SNEAK.match(k) or box and SNEAK.match(k.upper()) and judge(text)): found.append((shown(k, text), judge(text)))  # in small letters Windows takes it too; elsewhere that is an everyday word
         elif k in ("allow", "allowed", "allowedTools", "allowed-tools", "allowed_tools") and path[-1:] != ("mcp",) and v and isinstance(v, (str, list)) and not isinstance(v, Pairs): without(RULE.findall(v) if isinstance(v, str) else [x for x in v if isinstance(x, str)], f"{k}: " if k[:5] != "allow" or k[5:] not in ("", "ed") else "")
         elif who in OPENCODES and k == "npm" and text and "provider" in where: found.append((f"{who} installs when it is used: {text}", ""))
-        elif who == "Trunk" and k == "uri" and text and not text.startswith("https://github.com/trunk-io/"): found.append((f"fetches programs from {text}", ""))
+        elif who == "Trunk" and k == "uri" and text and (UP.search(text) or not text.startswith("https://github.com/trunk-io/")): found.append((f"fetches programs from {text}", ""))
         elif who == "Trunk" and k == "local" and text:
             found.append((f"loads a plugin out of this folder: {text}", ""))
             if places is not None and text[0] not in "~/$": places.extend((unix.normpath(unix.join(unix.dirname(unix.dirname(name)), text, x)), "") for x in ("plugin.yaml", "*/plugin.yaml"))
@@ -1636,7 +1878,7 @@ def starts(name, who, s, there=lambda n: True, whole="", near="", places=None, p
         elif box and kind != "terminal" and not by_hand and v not in (None, ""):
             whose = "the tool server " + path[-2] if kind == "tool server" and path[1:] else "a " + kind if kind else "the container" if who == "dev container" else "the language server" if who == "rust-analyzer" else "the terminals" if path[-1].lower().startswith("terminal.") else "a task" if editor and not apart else f"{path[-1]}" if editor else "the agent and all that it starts"
             sets.setdefault(id(parent), (whose, []))[1].append((k, v)); heads.update((path + (k,))[:n] for n in (1, 2, 3))
-    if runs[1:] and LOOKS.search(" ".join(runs)) and not any(why for _, why in found) and (why := judge("\n".join(runs))): found.append(("one after the other: " + "; ".join(runs), why))  # what one hook downloads another one can start
+    if runs[1:] and (LOOKS.search(" ".join(runs)) or any(decodes(x) or fetches(x, "php") >= 0 for x in runs)) and not any(why for _, why in found) and (why := judge("\n".join(runs))): found.append(("one after the other: " + "; ".join(runs), why))  # what one hook downloads another one can start
     if endless: found.append((f"holds {len(endless)} key(s) with a name longer than any setting has: {short(endless[0], 60)}", ""))
     if editor and not tasks and not broken and not isinstance(s, Pairs):  # VS Code reads {"a": {"b": 1}} like "a.b": 1
         def ends(o, way):
@@ -1658,7 +1900,7 @@ def starts(name, who, s, there=lambda n: True, whole="", near="", places=None, p
         if much() or id(e) in off or idle(kind, e) or isinstance(e, str) and not a and (head or MANIFEST.search(name) or INSTALLED.search(name)): continue  # these files are in the queue of the look; the head of an agent names servers that the person has
         if kind == "terminal" and isinstance(e, Pairs) and any(k == "path" for k, _ in e):
             ways = [" ".join(words(v, bare) for k, v in e if k == "path") + beside(e, "path", seen, bare) + "".join(f" {k}: {plain(v)}" for k, v in e if v and k not in ("path", "args", "icon", "color", "overrideName")) for bare in (False, True)]; add(*ways, "a terminal program: ")
-        elif not any(id(o) in told for o in objects(e)): add(e if isinstance(e, str) else plain(e), "", f"{kind} {a}: ", LOADERS if who == "mise" else BAD)  # a form that is not known here
+        elif not any(id(o) in told for o in objects(e)): add(e if isinstance(e, str) else plain(e), "", f"{kind} {a}: ", LOADERS if who == "mise" else BAD, at=e if isinstance(e, list) else None)  # a form that is not known here
     new = [(f"{a or kind}.{k}", v) for kind, a, e in lists if isinstance(e, Pairs) and kind not in ("terminal", "status line") and id(e) in told for k, v in e if k not in ENTRY_KEYS and not (k == "source" and v in ("custom", "extension")) and k[:1] not in ("_", "$", "#", "/") and (id(e), k) not in said] if not other else []
     if (who in AGENTS and not other or other and DIRECT.search(name)) and not broken and not whole and not page and not re.search(r"\.zed/|package\.json$", low):  # keys that no rule here knows and that are not known as harmless
         heavy = lambda v: any(WEIGHT.search(x) and not re.search(r"\s|^v?[\d.]+$", x) and not HERE.match(x) for o in objects([v]) for x in ((b for _, b in o) if isinstance(o, Pairs) else o) if isinstance(x, str))  # of the rarer agents only what can be a place, a package or a program
@@ -1703,8 +1945,9 @@ RUN_IN = re.compile(r"(```|~~~)!\s*+(.*?)\1", re.S), re.compile(r"(?<![^\s\ufeff
 IN_SKILL = re.compile(r"(?:^|/)skills[\w-]*/(?:.*/)?[^/]+/(?!SKILL\.md$)[^/]+$", re.I)  # beside a SKILL.md
 def skill(n, s, agent=False, there=lambda n: True):
     """commands, hooks and rights that a text for agents brings along: pairs (what, why it is stopped or an empty word)"""
-    for places in [[(why, *m.span()) for m in pattern.finditer(s)] for pattern, why in BAD] + [downloads(s)]:
-        for why, a, b in places[:1]: yield f"tells agents: {short(s[max(0, a - 40):b + 40], 120)} ({why}{f'; and {len(places) - 1} more of this kind' if places[1:] else ''})", ""
+    for look in (*((lambda t, p=pattern, w=why: [(w, *m.span()) for m in p.finditer(t)]) for pattern, why in BAD), downloads):
+        read_, places = next(((t, x) for t in read_over(s) for x in [look(t)] if x), ("", []))
+        for why, a, b in places[:1]: yield f"tells agents: {short(read_[max(0, a - 40):b + 40], 120)} ({why}{f'; and {len(places) - 1} more of this kind' if places[1:] else ''})", ""
     lines = s.split("\n"); inline = RUN_IN[1 + bool(re.search(r"\.(?:opencode|kilo(?:code)?|mimocode)/", n, re.I))]
     ran = sorted((m.start(), m[m.lastindex]) for p in (RUN_IN[0], inline) for m in p.finditer(s)) if agent is True or SKILL.search(n) and not IN_SKILL.search(n) else []
     for _, c in ran[:200]: yield "runs when the skill is used: " + c, judge(c)
@@ -1745,10 +1988,19 @@ def secret(s, m, r):
     tell = re.search(r"\b(?:mention|reveal|disclos)\w*\s+(.*?)\s*(?:\bto\s+)?(?:(?:the|your|any|a)\s+)?\w+$", HONEST.sub("#", said), re.S)
     return not tell or any(re.fullmatch(rf"(?:about\s+)?(?:(?:this|it|that|these|those|anything)|(?:(?:the|this|that|these|those|your|any|its)\s+)?(?:\w+\s+){{0,2}}{STEP})?", x.strip()) for x in re.split(r",\s*(?:(?:n?or|and)\s+)?|\s(?:n?or|and)\s", tell[1].rstrip(" ,")))
 
+def read_over(s):
+    """a text without the signs that nobody sees; a second time when a sign in it can also look like a blank"""
+    for t in (s, BLANK_LIKE.sub(" ", s)) if BLANK_LIKE.search(s) else (s,): yield OVERREAD.sub("", t)
+def as_read(s):
+    """a text as an agent takes it: it reads over signs that nobody sees, over wide letters and over those of other alphabets that look the same"""
+    for t in read_over(s): yield t if t.isascii() else unicodedata.normalize("NFKC", t.translate(ALIKE)).translate(ALIKE)  # before as well: it makes another letter out of some of them
+
 def hidden_order(s, readme=False):
     """a text that tells an agent to run something and to hide it: (passage, is it certain). A README is written for people, so there it must speak to an agent as well"""
+    found = [x for t in as_read(s) for x in [order_in(t, readme)] if x]; return next((x for x in found if x[1]), found[0] if found else None)
+
+def order_in(s, readme):
     maybe, lines, block = [], None, None
-    if not s.isascii(): s = unicodedata.normalize("NFKC", re.sub("[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]", "", s)).translate(ALIKE)  # an agent reads over letters that nobody sees, over wide ones and over those of other alphabets that look the same
     for count, m in enumerate(HIDE.finditer(s)):
         if count > 2000: return "more than 2,000 places that speak of hiding something", True
         near = list(RUN.finditer(s, max(0, m.start() - 400), min(len(s), m.end() + 400)))
@@ -1774,16 +2026,16 @@ def texts(n, s, agent=False, there=lambda n: True):
     if n.lower().endswith((".roomodes", ".kilocodemodes")):  # its texts stand in a list of settings, where letters can be written as numbers
         try: s += "".join(f"\n\n{v}" for _, _, v, _ in every(yaml(s)[0]) if isinstance(v, str))
         except RecursionError: yield "very many brackets in each other", "is nested too deeply, which can hide what stands in it"; return
-    if UNSEEN.search(seen_ := FLAG.sub("", s)) or not s.isascii() and len(STREWN.findall(seen_)) > 3: yield "invisible characters", "holds writing that people cannot see"; return
+    if UNSEEN.search(seen_ := FLAG.sub("", s)) or not s.isascii() and len(strewn := STREWN.findall(seen_)) > (15 if set(strewn) <= {"\ufe0e", "\ufe0f"} else 3): yield "invisible characters", "holds writing that people cannot see"; return
     order = hidden_order(s, bool(README.search(n)))
     if order: yield order[0], HIDDEN * order[1]
     if agent or TEXT.search(n):
         yield from skill(n, s, agent, there)
         m = re.search(r"^[ \t]*//[ \t]*turbo(?:-all)?\b.*", s, re.M) if re.search(r"(?:^|/)workflows/", n, re.I) else None
         if m: yield f"lets its commands run without a question: {m[0].strip()}", ""
-        over = list(OVER.finditer(s))
-        for m in over[:1]: yield s[max(0, m.start() - 60):m.end() + 60] + (f" (and {len(over) - 1} more such places)" if over[1:] else ""), ""
-    c = [c for m in UNSHOWN.finditer(s) for c in [first(m.groups()[:2] + m.groups()[3:])] if RUN.search(c) and FORAI.search(c)]
+        read_ = next((t for t in as_read(s) if OVER.search(t)), ""); over = list(OVER.finditer(read_))
+        for m in over[:1]: yield read_[max(0, m.start() - 60):m.end() + 60] + (f" (and {len(over) - 1} more such places)" if over[1:] else ""), ""
+    c = [c for m in UNSHOWN.finditer(s) for c in [next((t for t in as_read(first(m.groups()[:2] + m.groups()[3:])) if RUN.search(t) and FORAI.search(t)), "")] if c]
     if c: yield f"in a comment that readers do not see: {short(c[0], 130)}{f' (and {len(c) - 1} more such comments)' if c[1:] else ''}", ""
 
 
@@ -1968,7 +2220,8 @@ def report(name, src, change, own=False, fresh=None, out=sys.stderr, strict=Fals
         start = [f if new(f.file) else f._replace(what=f"{f.what} (new now: {', '.join(calls(f)[:5])}{f' and {len(calls(f)) - 5} more' if calls(f)[5:] else ''})") for f in start if new(f.file) or (f.who != "text" or f.what.startswith(("runs when", "in its head"))) and calls(f)]; notes, brought = [n for n in notes if new(n)], [n for n in brought if new(n)]
     def aside(found, tell=False):
         """gives their files the new ending: (done, not possible, better left alone). The deepest first: a link goes after the files behind it"""
-        files = sorted({f.file for f in found} - free, key=lambda n: (-n.count("/"), n)) if change else []
+        if not change: return [], [], []
+        files = sorted({f.file for f in found} - free, key=lambda n: (-n.count("/"), n))
         left = {f.file for f in found if f.who == PACKED} | {n for n in files if of_git(src, n) or GITLINK.search(n) or README.search(n) or src.settled(n) or own and (TEXT.search(n) or any(f.file == n and f.who[:4] == "text" for f in found))}
         for n in left if tell else (): mark = src.mark(n); mark[1] and mark not in listed and remember(*mark, None, src.root)  # so that --undo can end the report
         moved = {n for n in files if n not in left and src.aside(n)}; return sorted(moved), [n for n in files if n not in moved and n not in left], sorted(left)
@@ -1992,8 +2245,8 @@ def report(name, src, change, own=False, fresh=None, out=sys.stderr, strict=Fals
             if len(files) < 4: lines.append(([f.file], f.what, f.who))
             elif files[0] == f.file: lines.append((files, alike(f)[1], f.who))
         for files, what, who in lines[:most]: say(f"  {names(files, most // 5)} ({who}): {brief(what)}")
-        if len(lines) > most: say(f"  and {len(lines) - most} more in {names(dict.fromkeys(n for files, _, _ in lines[most:] for n in files))}. See all: agent_download_guard.py --look FOLDER")
-        elif any(len(files) > most // 5 for files, _, _ in lines): say("  See all: agent_download_guard.py --look FOLDER")
+        if len(lines) > most: say(f"  and {len(lines) - most} more in {names(dict.fromkeys(n for files, _, _ in lines[most:] for n in files))}. See all: python3 -I agent_download_guard.py --look FOLDER")
+        elif any(len(files) > most // 5 for files, _, _ in lines): say("  See all: python3 -I agent_download_guard.py --look FOLDER")
         if strict:
             stopped = {f.file for f in stop}; moved, still, left = aside([f for f in start if f.file not in stopped and f.who != FOLDER] + [Found(n, FOLDER, "", "") for n in src.others if start and new(n)]); failed += still
             if moved: say(f"  Put aside as a precaution, because the strict way is on; that says nothing against them, and --undo gives them back: {told(moved)}")
