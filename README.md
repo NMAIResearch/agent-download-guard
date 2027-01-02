@@ -126,16 +126,16 @@ For archive traps, size caps, output shortening, indirect pull changes, server w
 
 Only the automated suite is in this repository, not the files and programs behind the other figures. Full test notes stand in [docs/DETAILS.md](docs/DETAILS.md#tests-detail).
 
-## AI assistance and interests
+## AI assistance
 
 The author directed the work and approved this version for release.
 
-| Model, maker | Harness | Work done | Its maker's interest |
-|---|---|---|---|
-| Claude Opus 5.6, Anthropic | Claude Code 2.1.358 | Program, tests, check of this page against the program | Anthropic makes Claude Code, one of the agents whose settings files this guard reads. |
-| Claude Fable 5.2, Anthropic | Claude Code 2.1.358 | Planning, check of the returns | As above |
-| Gemini 4 Neon, Google | Antigravity 1.6.5 | Draft of this page | Google makes Gemini CLI and Antigravity, two of the agents whose settings files this guard reads. |
-| Gemini 4 Neon, Google | Antigravity, version not recorded | Review of the program before release | As above |
+| Model, maker | Harness | Work done |
+|---|---|---|
+| Claude Opus 5.6, Anthropic | Claude Code 2.1.358 | Program, tests, check of this page against the program |
+| Claude Fable 5.2, Anthropic | Claude Code 2.1.358 | Planning, check of the returns |
+| Gemini 4 Neon, Google | Antigravity 1.6.5 | Draft of this page |
+| Gemini 4 Neon, Google | Antigravity, version not recorded | Review of the program before release |
 
 These models are not neutral, and AI errors may survive review.
 
